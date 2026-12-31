@@ -1,6 +1,7 @@
 package main
 
 import (
+	"candle/lang"
 	"strings"
 	"time"
 )
@@ -44,13 +45,13 @@ func (a *application) submitReview(play bool) {
 	}
 	start, ok := parse(a.gotoText)
 	if !ok {
-		a.gotoErr = "请输入开始日期和时间，例如 2026-12-02 09:30"
+		a.gotoErr = lang.T("请输入开始日期和时间，例如 2026-12-02 09:30")
 		return
 	}
 	if !play {
 		end, ok := parse(a.reviewEnd)
 		if !ok || end <= start {
-			a.gotoErr = "结束时间须晚于开始时间，请包含日期"
+			a.gotoErr = lang.T("结束时间须晚于开始时间，请包含日期")
 			return
 		}
 		a.gotoOpen = false
@@ -58,17 +59,17 @@ func (a *application) submitReview(play bool) {
 		return
 	}
 	if a.loading || a.replay.restoring() || len(a.live()) < 2 {
-		a.gotoErr = "请等待图表载入"
+		a.gotoErr = lang.T("请等待图表载入")
 		return
 	}
 	if start > a.live()[len(a.live())-1].T {
-		a.gotoErr = "所选时刻之后没有可回放的 K 线"
+		a.gotoErr = lang.T("所选时刻之后没有可回放的 K 线")
 		return
 	}
 	// Keep the same trade protection as the built-in replay API.
 	for _, c := range a.cells[:a.shownCells()] {
 		if r := &c.replay; r.active && r.lead == nil && (c == a.cell || c == a.replay.lead || !a.set.Sync.OwnReplay) && r.sim.lockedAt() != 0 {
-			a.gotoErr = "已有模拟交易，请先结束本轮回放再跳转"
+			a.gotoErr = lang.T("已有模拟交易，请先结束本轮回放再跳转")
 			return
 		}
 	}

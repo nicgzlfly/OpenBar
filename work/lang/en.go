@@ -2,6 +2,22 @@ package lang
 
 // en is OpenBar's words in English, by their Chinese.
 var en = map[string]string{
+	"时间区间 / 指定时间回放…":                 "Time range / Replay from time…",
+	"铺满美盘 09:30–16:00 ET":            "Fit US cash session 09:30–16:00 ET",
+	"显示回放控制栏":                        "Show replay controls",
+	"右键图表可恢复控制栏":                     "Right-click the chart to restore controls",
+	"开始 / 回放时刻（图表时区）":                "Start / Replay time (chart time zone)",
+	"区间结束（不含），如 2026-12-02 16:00":    "End (exclusive), e.g. 2026-12-02 16:00",
+	"铺满区间":                           "Fit range",
+	"从开始时刻回放":                        "Replay from start",
+	"所选时间内没有可见 K 线":                  "No visible bars in this range",
+	"请输入开始日期和时间，例如 2026-12-02 09:30": "Enter a start, e.g. 2026-12-02 09:30",
+	"结束时间须晚于开始时间，请包含日期":              "Include the date and enter an end after the start",
+	"请等待图表载入":                        "Wait for the chart to load",
+	"所选时刻之后没有可回放的 K 线":               "No bars to replay after that time",
+	"已有模拟交易，请先结束本轮回放再跳转":             "End the existing replay with paper trades before jumping",
+	"隐藏控制栏":                          "Hide controls",
+
 	"HTTP 和 MCP 提供相同的图表、行情、Pine 脚本和绘图操作，可查询并使用界面的全部绘图工具。HTTP 通过 /api/tools 查询工具，MCP 使用下面的连接命令。": "HTTP and MCP provide the same chart, market data, Pine script, and drawing operations. Both can discover and use every UI drawing tool. HTTP lists tools at /api/tools; MCP uses the connection command below.",
 	"切换所有 A 股图表的 K 线和报价数据源":                         "Switch the candle and quote source for every A-share chart",
 	"分钟、小时和指数不复权；通达信仅提供不复权数据":                       "Intraday candles and indices are unadjusted. TDX only provides unadjusted data",

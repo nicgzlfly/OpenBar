@@ -1,0 +1,63 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestReviewES(t *testing.T) {
+	a := testApp()
+	a.open("CME:ES", "5m")
+	a.set.Chart.Zone = "Asia/Shanghai"
+	a.loading, a.atStart, a.plotW = false, true, 1560
+	a.bars = fakeBars(81, 300000)
+	t0 := time.Date(2026, 12, 8, 14, 30, 0, 0, time.UTC)
+	for i := range a.bars {
+		a.bars[i].T = t0.Add(time.Duration(i) * 5 * time.Minute).UnixMilli()
+	}
+	if p := a.alignPoint(point{P: 7255.21}, 0); p.P != 7255.25 {
+		t.Fatal(p)
+	}
+	if p := a.alignPoint(point{P: 7255.21}, 1); p.P != 7255.21 {
+		t.Fatal(p)
+	}
+	if d := a.newDrawing("text", 1, 1); d.Text != "" {
+		t.Fatal(d.Text)
+	}
+	a.fitCashDay(990)
+	if a.view.spacing != 20 || a.view.offset != -3 {
+		t.Fatal(a.view)
+	}
+	a.gotoText, a.reviewEnd = "2026-12-08 23:00", "2026-12-09 03:00"
+	a.submitReview(false)
+	if a.view.spacing != 32.5 || a.view.offset != -27 {
+		t.Fatal(a.view)
+	}
+	a.gotoText = "2026-12-08 23:15"
+	a.submitReview(true)
+	if !a.replay.active || len(a.bars) != 9 {
+		t.Fatalf("bars %d, %s", len(a.bars), a.gotoErr)
+	}
+	a.replay.controlsHidden = true
+	if !a.replayTransport(a.cell).hidden {
+		t.Fatal("toolbar visible")
+	}
+	a.gotoText = "2026-12-09 00:00"
+	a.submitReview(true)
+	if len(a.bars) != 18 {
+		t.Fatal(len(a.bars))
+	}
+}
+
+func TestReviewTextInput(t *testing.T) {
+	a, tt := drawApp(t)
+	click(t, tt, "文字")
+	clickPlot(tt, a, 300, 200)
+	tt.Frame()
+	tt.Type("突破")
+	tt.Frame()
+	tt.Frame()
+	if got := drawings(a)[0].Text; got != "突破" {
+		t.Fatalf("text: %q", got)
+	}
+}

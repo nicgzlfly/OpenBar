@@ -184,7 +184,7 @@ func (a *application) seekDate() {
 		lo := sort.Search(n, func(i int) bool { return bars[i].T >= from })
 		hi := sort.Search(n, func(i int) bool { return bars[i].T >= until })
 		if hi <= lo {
-			a.notify("所选时间内没有可见 K 线", "")
+			a.notify(lang.T("所选时间内没有可见 K 线"), "")
 			return
 		}
 		a.view.spacing, a.view.offset = reviewFrame(n, lo, hi, a.plotW, minSpacing, a.widest())
@@ -268,7 +268,7 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 		ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
 			dialogHeader(t, k, "转到日期", "关闭", func() { a.gotoOpen = false; a.publishUI() })
 			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 20, 18, 20), mygostyle.Gap(8)).Children(func() {
-				ui.Text("开始 / 回放时刻（图表时区）")
+				ui.Text(lang.T("开始 / 回放时刻（图表时区）"))
 				gotoTextValue := ui.NewSignal(a.gotoText)
 				in := ui.TextInput(gotoTextValue).OnChange(func() { a.gotoText = gotoTextValue.Peek() })
 				in.Key("goto-input").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34), mygostyle.FontSize(14), mygostyle.FontFeatures("tnum"), mygostyle.Background(k.field)).Label(lang.T("日期"))
@@ -277,10 +277,10 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 					a.gotoFocus = false
 				}
 				end := ui.NewSignal(a.reviewEnd)
-				ui.TextInput(end).OnChange(func() { a.reviewEnd = end.Peek() }).Key("review-end").Placeholder("区间结束（不含），如 2026-12-02 16:00").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34))
+				ui.TextInput(end).OnChange(func() { a.reviewEnd = end.Peek() }).Key("review-end").Placeholder(lang.T("区间结束（不含），如 2026-12-02 16:00")).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34))
 				ui.Row().Style(mygostyle.Gap(8)).Children(func() {
-					ui.Button("铺满区间").Key("review-range").OnClick(func() { a.submitReview(false) })
-					ui.Button("从开始时刻回放").Key("review-start").OnClick(func() { a.submitReview(true) })
+					ui.Button(lang.T("铺满区间")).Key("review-range").OnClick(func() { a.submitReview(false) })
+					ui.Button(lang.T("从开始时刻回放")).Key("review-start").OnClick(func() { a.submitReview(true) })
 				})
 				message := modelValue(a, func() string { return a.gotoErr })
 				ui.DynamicOn(message.Get, func(err string) {

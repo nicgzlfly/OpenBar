@@ -1364,11 +1364,11 @@ func (a *application) chartMenu(m *ui.Menu, price float64, x, y float32) {
 	}
 	owner := a.cell
 	if a.intervalMs() < 86400000 {
-		m.Item("铺满美盘 09:30–16:00 ET").ID("cash-fit").OnClick(func() { a.on(owner, func() { a.fitCashDay(x) }) })
+		m.Item(lang.T("铺满美盘 09:30–16:00 ET")).ID("cash-fit").OnClick(func() { a.on(owner, func() { a.fitCashDay(x) }) })
 	}
-	m.Item("时间区间 / 指定时间回放…").ID("review-dates").OnClick(func() { a.on(owner, a.openGoto) })
+	m.Item(lang.T("时间区间 / 指定时间回放…")).ID("review-dates").OnClick(func() { a.on(owner, a.openGoto) })
 	if owner.replay.active {
-		m.Item("显示回放控制栏").ID("review-controls").Checked(!owner.replay.controlsHidden).OnClick(func() {
+		m.Item(lang.T("显示回放控制栏")).ID("review-controls").Checked(!owner.replay.controlsHidden).OnClick(func() {
 			owner.replay.controlsHidden = !owner.replay.controlsHidden
 			a.publishUI()
 		})
