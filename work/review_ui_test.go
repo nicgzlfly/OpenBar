@@ -95,6 +95,7 @@ func TestReviewControlMenu(t *testing.T) {
 	if !a.gotoOpen {
 		t.Fatal("missing time dialog")
 	}
+	click(t, tt, "时间区间")
 	if _, ok := tt.Find("铺满区间"); !ok {
 		t.Fatal("missing fit action")
 	}
@@ -124,5 +125,32 @@ func TestReviewTickCursorAndLines(t *testing.T) {
 	copy, ok := a.duplicate(d)
 	if !ok || copy.Pts[0].P*4 != float64(int64(copy.Pts[0].P*4)) {
 		t.Fatal(copy.Pts)
+	}
+}
+
+func TestReviewPicker(t *testing.T) {
+	a := testApp()
+	a.open("CME:ES", "5m")
+	a.set.Chart.Zone = "Asia/Shanghai"
+	a.loading, a.atStart = false, true
+	a.bars = fakeBars(3*81, 300000)
+	for i := range a.bars {
+		a.bars[i].T = time.Date(2026, 12, 7+i/81, 14, 30+(i%81)*5, 0, 0, time.UTC).UnixMilli()
+	}
+	tt := newTester(a, false)
+	a.cutAt(140)
+	tt.Frame()
+	tt.Frame()
+	a.openGoto()
+	tt.Frame()
+	tt.Frame()
+	shot(t, tt, "picker-play")
+	click(t, tt, "时间区间")
+	shot(t, tt, "picker-window")
+	click(t, tt, "10:15")
+	click(t, tt, "回放")
+	click(t, tt, "开始回放")
+	if a.gotoOpen || !a.replay.active || len(a.bars)%81 != 9 {
+		t.Fatalf("expected nine completed bars at 10:15, got %d: %s", len(a.bars), a.gotoErr)
 	}
 }

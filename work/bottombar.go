@@ -264,48 +264,11 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 	dialogBase(&a.gotoOpen, func(backdrop, panel ui.Element) {
 		backdrop.Style(mygostyle.Background(mygostyle.RGBA(0, 0, 0, 0.45)))
 
-		panel.Style(mygostyle.Width(420), mygostyle.Radius(10), mygostyle.Background(k.bg), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{Y: 12, Blur: 40, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Label(lang.T("转到日期"))
+		panel.Style(mygostyle.Width(564), mygostyle.Radius(10), mygostyle.Background(k.bg), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{Y: 12, Blur: 40, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Label(lang.T("转到日期"))
 		ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
 			dialogHeader(t, k, "转到日期", "关闭", func() { a.gotoOpen = false; a.publishUI() })
-			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 20, 18, 20), mygostyle.Gap(8)).Children(func() {
-				ui.Text(lang.T("开始 / 回放时刻（图表时区）"))
-				gotoTextValue := ui.NewSignal(a.gotoText)
-				in := ui.TextInput(gotoTextValue).OnChange(func() { a.gotoText = gotoTextValue.Peek() })
-				in.Key("goto-input").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34), mygostyle.FontSize(14), mygostyle.FontFeatures("tnum"), mygostyle.Background(k.field)).Label(lang.T("日期"))
-				if a.gotoFocus {
-					in.Focus()
-					a.gotoFocus = false
-				}
-				end := ui.NewSignal(a.reviewEnd)
-				ui.TextInput(end).OnChange(func() { a.reviewEnd = end.Peek() }).Key("review-end").Placeholder(lang.T("区间结束（不含），如 2026-12-02 16:00")).Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34))
-				ui.Row().Style(mygostyle.Gap(8)).Children(func() {
-					ui.Button(lang.T("铺满区间")).Key("review-range").OnClick(func() { a.submitReview(false) })
-					ui.Button(lang.T("从开始时刻回放")).Key("review-start").OnClick(func() { a.submitReview(true) })
-				})
-				message := modelValue(a, func() string { return a.gotoErr })
-				ui.DynamicOn(message.Get, func(err string) {
-					if err != "" {
-						ui.Text(err).Style(mygostyle.FontSize(12), mygostyle.TextColor(k.down))
-						return
-					}
-					ui.Text(lang.F("%s时间，如 2026-12-02 09:30", zoneLabel(a.set.Chart.loc(), time.Now()))).Style(mygostyle.FontSize(12), mygostyle.TextColor(t.TextMuted))
-				})
-				ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Gap(8), mygostyle.Margin(6, 0, 0, 0)).Children(func() {
-					ui.Box().Style(mygostyle.Grow(1))
-					ui.Button(lang.T("取消")).Key("goto-cancel").OnClick(func() {
-						a.gotoOpen = false
-						a.publishUI()
-					})
-					submit := func() {
-						if strings.TrimSpace(a.reviewEnd) != "" {
-							a.submitReview(false)
-						} else {
-							a.submitGoto()
-						}
-					}
-					ui.PrimaryButton(lang.T("转到")).Key("goto-go").Label(lang.T("转到")).OnClick(submit)
-					in.OnSubmit(submit)
-				})
+			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 20, 18, 20), mygostyle.Gap(14)).Children(func() {
+				a.reviewPicker(t, k)
 			})
 		})
 	}, func() { a.gotoOpen = false; a.publishUI() })

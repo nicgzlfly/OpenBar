@@ -2,6 +2,16 @@ package lang
 
 // en is OpenBar's words in English, by their Chinese.
 var en = map[string]string{
+	"操作":          "Action",
+	"定位":          "Go to",
+	"时间区间":        "Range",
+	"图表时间":        "Chart time",
+	"纽约时间":        "New York",
+	"日历选择结束日":     "Choose the end date on the calendar",
+	"点结束日期可跨日":    "Click the end date to span days",
+	"结束时间须晚于开始时间": "End must be after start",
+	"请用 24 小时制输入时间，如 09:30": "Use 24-hour time, e.g. 09:30",
+
 	"时间区间 / 指定时间回放…":                 "Time range / Replay from time…",
 	"铺满美盘 09:30–16:00 ET":            "Fit US cash session 09:30–16:00 ET",
 	"显示回放控制栏":                        "Show replay controls",
