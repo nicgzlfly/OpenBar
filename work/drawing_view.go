@@ -313,6 +313,7 @@ func (a *application) duplicate(src drawing) (drawing, bool) {
 	d := cloneDrawing(src)
 	d.ID, d.Locked = a.newID(), false
 	d.Pts = m.move(src.Pts, 3, 16)
+	a.alignTranslation(&d, src.Pts)
 	if d.Kind == "avwap" {
 		clampAVWAPAnchor(&d, m.bars)
 	}
@@ -578,13 +579,7 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 	}
 	bars := int(math.Round(float64((x - a.pressX) / m.v.spacing)))
 	copy(d.Pts, m.move(a.orig, bars, y-a.pressY))
-	// Quantize one translation so moving a channel preserves its geometry.
-	if tick := a.drawingStep(d); tick > 0 && len(a.orig) > 0 && len(a.orig) == len(d.Pts) {
-		delta := reviewRound(d.Pts[0].P, tick) - a.orig[0].P
-		for i := range d.Pts {
-			d.Pts[i].P = a.orig[i].P + delta
-		}
-	}
+	a.alignTranslation(d, a.orig)
 	if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" { // held anywhere along it, its price is what moves
 		d.Pts[0].P = m.snap(x, m.y(d.Pts[0].P), mg).P
 	}

@@ -99,3 +99,30 @@ func TestReviewControlMenu(t *testing.T) {
 		t.Fatal("missing fit action")
 	}
 }
+
+func TestReviewTickCursorAndLines(t *testing.T) {
+	a := testApp()
+	a.open("CME:ES", "5m")
+	a.bars = fakeBars(600, 300000)
+	a.loading, a.atStart = false, true
+	tt := newTester(a, true)
+	tt.Frame()
+	m := a.mapper()
+	for j := 0; j < 120; j++ {
+		y := float32(100) + float32(j)*0.37
+		a.findCross(a.cell, 200, y, true)
+		want := m.snap(200, y, magnet{}).P
+		if a.cross.price != want || want*4 != float64(int64(want*4)) {
+			t.Fatalf("ES cursor=%v anchor=%v", a.cross.price, want)
+		}
+	}
+	a.addHLine(7255.21)
+	d := drawings(a)[0]
+	if d.Pts[0].P != 7255.25 {
+		t.Fatal(d.Pts)
+	}
+	copy, ok := a.duplicate(d)
+	if !ok || copy.Pts[0].P*4 != float64(int64(copy.Pts[0].P*4)) {
+		t.Fatal(copy.Pts)
+	}
+}

@@ -1686,7 +1686,7 @@ func (a *application) addHLine(price float64) {
 	}
 	a.remember("")
 	d := a.newDrawing("hline", a.newID(), 1)
-	d.Pts[0] = point{T: a.bars[len(a.bars)-1].T, P: price}
+	d.Pts[0] = point{T: a.bars[len(a.bars)-1].T, P: a.roundPrice(a.symbol, price)}
 	a.setDrawings(append(cloneDrawings(a.set.Drawings[a.symbol]), d))
 	a.save()
 }

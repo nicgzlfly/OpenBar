@@ -1,0 +1,8 @@
+@echo off
+setlocal DisableDelayedExpansion
+cd /d "%~dp0" || exit /b 1
+set "CWD_FOR_OPENBAR=%CD%"
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; try { $src=Join-Path $env:APPDATA 'OpenBar'; $dst=Join-Path $env:CWD_FOR_OPENBAR 'Profile\Roaming\OpenBar'; if(Get-Process -Name OpenBar -ErrorAction SilentlyContinue){throw 'Close all OpenBar windows first.'}; $json=Join-Path $src 'settings.json'; if(!(Test-Path -LiteralPath $json -PathType Leaf)){throw 'Original settings.json not found.'}; if([IO.Path]::GetFullPath($src) -eq [IO.Path]::GetFullPath($dst)){throw 'Source and destination are the same.'}; $files=@('settings.json'); $ind=Join-Path $src 'indicators'; if(Test-Path -LiteralPath $ind){$files+=@(Get-ChildItem -LiteralPath $ind -Filter '*.pine' -File | ForEach-Object {Join-Path 'indicators' $_.Name})}; $back=Join-Path $env:CWD_FOR_OPENBAR ('Profile\Backup-'+(Get-Date -Format yyyyMMdd-HHmmss-fff)); foreach($name in $files){$old=Join-Path $dst $name; if(Test-Path -LiteralPath $old){$bak=Join-Path $back $name; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($bak)) | Out-Null; [IO.File]::Copy($old,$bak)}}; foreach($name in $files){$from=Join-Path $src $name; $to=Join-Path $dst $name; [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to)) | Out-Null; [IO.File]::Copy($from,$to,$true); if((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash){throw 'Verification failed'}}; Write-Host 'Imported and verified' $files.Count 'files.'; if(Test-Path -LiteralPath $back){Write-Host 'Backup:' $back}; Write-Host 'Run Start-Test.cmd next.' } catch {Write-Host $_.Exception.Message; exit 1}"
+set "result=%errorlevel%"
+pause
+exit /b %result%

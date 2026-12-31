@@ -834,7 +834,7 @@ func (a *application) drawChartBase(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 	if plot.H > 0 {
 		a.shown = sc
 	}
-	dm := mapper{v: v, w: plot.W, h: plot.H, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: sc, ax: ax}
+	dm := mapper{tick: a.tick(a.symbol), v: v, w: plot.W, h: plot.H, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: sc, ax: ax}
 	y := func(price float64) float32 { return plot.Y + sc.y(price, ax) }
 	priceAt := func(py float32) float64 { return sc.at(py-plot.Y, ax) }
 	last := bars[n-1]
@@ -1151,7 +1151,7 @@ func (a *application) drawCrosshair(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 	panes, scales := o.panes, o.scales
 	mid := func(y float32) float32 { return midPixel(y, p.Scale()) }
 	y := func(pr float64) float32 { return plot.Y + m.y(pr) }
-	priceAt := func(y float32) float64 { return m.sc.at(y-plot.Y, m.ax) }
+
 	priceText := func(pr float64) string {
 		if st.Scale == "percent" && o.ref > 0 {
 			return pctText((pr/o.ref-1)*100, 2)
@@ -1179,8 +1179,12 @@ func (a *application) drawCrosshair(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 			p.Fill(ui.Rect{X: plot.X + plot.W, Y: cly - 10, W: axisW, H: 20}, k.label, 2)
 			label(p, axisX, cly, span(text, size+0.5, k.onLabel, 0), alignStart)
 		}
-		if cy < plot.Y+plot.H {
-			across(plot.Y, plot.H, priceText(priceAt(cy)))
+		if hy < plot.H {
+			// Read the same unrounded pointer coordinate as the drawing tool.
+			price := a.roundPrice(a.symbol, m.sc.at(hy, m.ax))
+			cy = mid(y(price))
+			across(plot.Y, plot.H, priceText(price))
+			cy = mid(r.Y + hy)
 		}
 		for i, pn := range panes {
 			if top := r.Y + pn.y; cy >= top && cy < top+pn.h {
