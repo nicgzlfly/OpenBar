@@ -6,6 +6,11 @@ package lang
 
 // hant has OpenBar's words in traditional Chinese, as Taiwan says them.
 var hant = map[string]string{
+	"自定义区间":       "自訂區間",
+	"选择回放日期":      "選擇回放日期",
+	"首个可回放点（已加载）": "首個可回放點（已載入）",
+	"随机 K 线":      "隨機 K 線",
+
 	"操作":          "操作",
 	"定位":          "定位",
 	"时间区间":        "時間區間",

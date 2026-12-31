@@ -73,6 +73,7 @@ func (a *application) submitReview(play bool) {
 			return
 		}
 	}
+	hidden := a.replay.controlsHidden
 	target := a.cell
 	for _, c := range a.cells[:a.shownCells()] {
 		if r := &c.replay; r.active && r.lead == nil && (c == target || c == target.replay.lead || !a.set.Sync.OwnReplay) {
@@ -82,4 +83,5 @@ func (a *application) submitReview(play bool) {
 	a.gotoOpen = false
 	a.gotoAt, a.reviewUntil = 0, 0
 	a.replayFrom(start)
+	a.replay.controlsHidden = hidden
 }

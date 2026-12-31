@@ -108,6 +108,7 @@ type cell struct {
 	// key, and a time to go to (Unix ms, 0 for none).
 	pendingFit  string
 	reviewUntil int64
+	reviewMode  int
 	reviewEnd   string
 	gotoAt      int64
 	ivFit       int     // the gen whose session 分时 fitted the view to

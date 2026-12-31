@@ -1215,6 +1215,9 @@ func (a *application) replayBar(t *ui.Theme, k palette, width float32) {
 	a.floatingBar(t, k, "replay", &a.set.ReplayBarX, &a.set.ReplayBarY, lang.T("拖动回放控制栏"), func(grip func()) {
 		ui.Row().Key("replay-bar").Style(mygostyle.Height(40), mygostyle.Padding(0, 6), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Background(k.field), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: mygostyle.RGBA(0, 0, 0, 0.25)})).Label(lang.T("回放控制")).Children(func() {
 			grip()
+			if !a.mobile {
+				a.replayIconButton(t, k, "review-time", "选择回放日期", "选择回放日期", calendarIcon, false, false).OnClick(func() { a.on(owner, a.openReplayDate) })
+			}
 			if r.picking {
 				ui.Icon(scissorIcon).Style(mygostyle.Width(16), mygostyle.Height(16), mygostyle.TextColor(k.accent), mygostyle.Margin(mygostyle.Pad(0, 4, 0, 6).Logical()))
 				said := "点击一根 K 线开始回放"
@@ -1266,7 +1269,7 @@ func (a *application) replayBar(t *ui.Theme, k palette, width float32) {
 			replayDivider(k, compact)
 			a.replayTradeControls(t, k, compact, tight)
 			if !a.mobile && width >= 1100 {
-				ui.Button(lang.T("时间")).Key("review-time").OnClick(func() { a.on(owner, a.openGoto) })
+
 				ui.Button(lang.T("隐藏控制栏")).Key("review-hide").Tooltip(lang.T("右键图表可恢复控制栏")).OnClick(func() { owner.replay.controlsHidden = true; a.publishUI() })
 			}
 			replayDivider(k, compact)

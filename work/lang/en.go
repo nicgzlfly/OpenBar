@@ -2,6 +2,11 @@ package lang
 
 // en is OpenBar's words in English, by their Chinese.
 var en = map[string]string{
+	"自定义区间":       "Custom range",
+	"选择回放日期":      "Select replay date",
+	"首个可回放点（已加载）": "First replay point (loaded)",
+	"随机 K 线":      "Random bar",
+
 	"操作":          "Action",
 	"定位":          "Go to",
 	"时间区间":        "Range",

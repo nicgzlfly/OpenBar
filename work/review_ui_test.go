@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
 )
@@ -44,6 +45,9 @@ func TestReviewES(t *testing.T) {
 	}
 	a.gotoText = "2026-12-09 00:00"
 	a.submitReview(true)
+	if !a.replay.controlsHidden {
+		t.Fatal("lost hidden toolbar")
+	}
 	if len(a.bars) != 18 {
 		t.Fatal(len(a.bars))
 	}
@@ -91,11 +95,11 @@ func TestReviewControlMenu(t *testing.T) {
 	if _, ok := tt.Find("退出回放"); !ok {
 		t.Fatal("did not restore")
 	}
-	choose("时间区间 / 指定时间回放…")
+	choose("自定义区间")
 	if !a.gotoOpen {
 		t.Fatal("missing time dialog")
 	}
-	click(t, tt, "时间区间")
+	click(t, tt, "自定义区间")
 	if _, ok := tt.Find("铺满区间"); !ok {
 		t.Fatal("missing fit action")
 	}
@@ -144,13 +148,37 @@ func TestReviewPicker(t *testing.T) {
 	a.openGoto()
 	tt.Frame()
 	tt.Frame()
-	shot(t, tt, "picker-play")
-	click(t, tt, "时间区间")
+	shot(t, tt, "picker-date")
+	click(t, tt, "自定义区间")
 	shot(t, tt, "picker-window")
-	click(t, tt, "10:15")
-	click(t, tt, "回放")
+	click(t, tt, "取消")
+	click(t, tt, "选择回放日期")
+	shot(t, tt, "picker-play")
+	if !tt.HasText("图表时间 · UTC+8") {
+		t.Fatal("expected chart time")
+	}
+	click(t, tt, "随机 K 线")
+	click(t, tt, "首个可回放点（已加载）")
+	click(t, tt, "开始日期 HH:MM")
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("2315")
+	tt.Frame()
 	click(t, tt, "开始回放")
 	if a.gotoOpen || !a.replay.active || len(a.bars)%81 != 9 {
 		t.Fatalf("expected nine completed bars at 10:15, got %d: %s", len(a.bars), a.gotoErr)
+	}
+}
+
+func TestReviewClockDST(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 3, 8, 12, 0, 0, 0, ny)
+	if _, ok := pickerClock(day, "02:30"); ok {
+		t.Fatal("nonexistent time")
+	}
+	if v, ok := pickerClock(day, "0930"); !ok || v.UTC().Hour() != 13 {
+		t.Fatal(v)
 	}
 }

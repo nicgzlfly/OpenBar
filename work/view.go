@@ -1366,7 +1366,8 @@ func (a *application) chartMenu(m *ui.Menu, price float64, x, y float32) {
 	if a.intervalMs() < 86400000 {
 		m.Item(lang.T("铺满美盘 09:30–16:00 ET")).ID("cash-fit").OnClick(func() { a.on(owner, func() { a.fitCashDay(x) }) })
 	}
-	m.Item(lang.T("时间区间 / 指定时间回放…")).ID("review-dates").OnClick(func() { a.on(owner, a.openGoto) })
+	m.Item(lang.T("自定义区间")).ID("review-dates").OnClick(func() { a.on(owner, func() { a.openReview(pickWindow) }) })
+	m.Item(lang.T("选择回放日期")).ID("review-play").OnClick(func() { a.on(owner, a.openReplayDate) })
 	if owner.replay.active {
 		m.Item(lang.T("显示回放控制栏")).ID("review-controls").Checked(!owner.replay.controlsHidden).OnClick(func() {
 			owner.replay.controlsHidden = !owner.replay.controlsHidden
