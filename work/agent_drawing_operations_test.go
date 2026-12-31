@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"reflect"
 	"slices"
@@ -105,6 +106,10 @@ func TestDrawingOperationsCrossTransport(t *testing.T) {
 					t.Fatal("offscreen mapper unavailable")
 				}
 				expected = m.move(before.Pts, 3, 16)
+				// The copied price lands on the nearest instrument tick.
+				for i := range expected {
+					expected[i].P = math.Round(expected[i].P/m.tick) * m.tick
+				}
 			})
 			call("copy", fmt.Sprintf(`{"id":%d}`, created.ID), &out)
 			copyID := out.ID
