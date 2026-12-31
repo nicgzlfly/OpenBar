@@ -61,3 +61,41 @@ func TestReviewTextInput(t *testing.T) {
 		t.Fatalf("text: %q", got)
 	}
 }
+
+func TestReviewControlMenu(t *testing.T) {
+	a, tt := drawApp(t)
+	a.cutAt(len(a.bars) - 24)
+	tt.Frame()
+	tt.Frame()
+	choose := func(s string) {
+		t.Helper()
+		tt.RightClickAt(testPoint(400, 300))
+		tt.Frame()
+		if err := tt.ChooseMenuItem(s); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Frame()
+	}
+	choose("显示回放控制栏")
+	if !a.replay.active || !a.replay.controlsHidden {
+		t.Fatal("not hidden")
+	}
+	if _, ok := tt.Find("退出回放"); ok {
+		t.Fatal("still rendered")
+	}
+	if !a.replayStep(1) {
+		t.Fatal("hidden controls blocked stepping")
+	}
+	choose("显示回放控制栏")
+	if _, ok := tt.Find("退出回放"); !ok {
+		t.Fatal("did not restore")
+	}
+	choose("时间区间 / 指定时间回放…")
+	if !a.gotoOpen {
+		t.Fatal("missing time dialog")
+	}
+	if _, ok := tt.Find("铺满区间"); !ok {
+		t.Fatal("missing fit action")
+	}
+}

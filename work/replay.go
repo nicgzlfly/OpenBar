@@ -1265,7 +1265,7 @@ func (a *application) replayBar(t *ui.Theme, k palette, width float32) {
 			}
 			replayDivider(k, compact)
 			a.replayTradeControls(t, k, compact, tight)
-			if !a.mobile {
+			if !a.mobile && width >= 1100 {
 				ui.Button(lang.T("时间")).Key("review-time").OnClick(func() { a.on(owner, a.openGoto) })
 				ui.Button(lang.T("隐藏控制栏")).Key("review-hide").Tooltip(lang.T("右键图表可恢复控制栏")).OnClick(func() { owner.replay.controlsHidden = true; a.publishUI() })
 			}

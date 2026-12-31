@@ -105,7 +105,7 @@ func (a *application) mapper() mapper {
 	bars, _ := a.displayBars()
 	v := a.view
 	a.clampView(&v, a.plotW, len(bars))
-	return mapper{v: v, w: a.plotW, h: a.plotH, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: a.shown, ax: a.axis}
+	return mapper{tick: a.tick(a.symbol), v: v, w: a.plotW, h: a.plotH, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: a.shown, ax: a.axis}
 }
 
 // mapReady reports whether a frame has laid the chart out to draw on.
@@ -360,7 +360,7 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 		return true
 	}
 	mg, shift := a.magnet(ev.Mods&ui.Cmd != 0), ev.Mods&ui.Shift != 0
-	snap := func() point { return a.alignPoint(m.snap(ev.X, ev.Y, mg), m.pane) }
+	snap := func() point { return m.snap(ev.X, ev.Y, mg) }
 	// aim is where the drawing's next point goes: as snap, or, with Shift
 	// held, on a line from the point before across, down or at 45°.
 	aim := func() point {
@@ -586,7 +586,7 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 		}
 	}
 	if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" { // held anywhere along it, its price is what moves
-		d.Pts[0].P = a.alignPoint(m.snap(x, m.y(d.Pts[0].P), mg), m.pane).P
+		d.Pts[0].P = m.snap(x, m.y(d.Pts[0].P), mg).P
 	}
 	if d.Kind == "avwap" {
 		clampAVWAPAnchor(d, m.bars)

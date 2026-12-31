@@ -220,6 +220,7 @@ func spanX(d *drawing, left, right, x0, x1 float32) (float32, float32) {
 // mapper turns anchors into places on a plot and back, as a frame lays the
 // chart out. x and y are relative to the top left of its pane's plot.
 type mapper struct {
+	tick  float64
 	v     view
 	w, h  float32
 	bars  []market.Bar
@@ -305,6 +306,14 @@ const (
 // snap is the anchor at x, y: on the nearest bar, and with the magnet on, on
 // the price of that bar it takes.
 func (m mapper) snap(x, y float32, mg magnet) point {
+	pt := m.snapRaw(x, y, mg)
+	if m.pane == 0 {
+		pt.P = reviewRound(pt.P, m.tick)
+	}
+	return pt
+}
+
+func (m mapper) snapRaw(x, y float32, mg magnet) point {
 	n := len(m.bars)
 	i := int(math.Round(float64(m.v.index(x, m.w, n))))
 	pt := point{T: m.timeAt(float64(i)), P: m.sc.at(y, m.ax)}
