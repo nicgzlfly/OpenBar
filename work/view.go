@@ -1129,7 +1129,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			replay := modelValue(a, func() replayTransport { return a.replayTransport(cl) })
 			ui.Dynamic(func() {
 				r := replay.Get()
-				if (r.active || r.picking) && !a.phone { // a phone's is under the charts
+				if (r.picking || (r.active && !r.hidden)) && !a.phone { // a phone's is under the charts
 					w := box.Size().Get().Width - axisW
 					a.on(cl, func() { a.replayBar(t, k, w) })
 				}
@@ -1360,6 +1360,17 @@ func (a *application) chartMenu(m *ui.Menu, price float64, x, y float32) {
 	if !math.IsNaN(price) {
 		m.Item(lang.F("复制价格 %s", a.commaPrice(a.symbol, price))).ID("copy-price").OnClick(func() {
 			a.copyText(a.priceText(a.symbol, price))
+		})
+	}
+	owner := a.cell
+	if a.intervalMs() < 86400000 {
+		m.Item("铺满美盘 09:30–16:00 ET").ID("cash-fit").OnClick(func() { a.on(owner, func() { a.fitCashDay(x) }) })
+	}
+	m.Item("时间区间 / 指定时间回放…").ID("review-dates").OnClick(func() { a.on(owner, a.openGoto) })
+	if owner.replay.active {
+		m.Item("显示回放控制栏").ID("review-controls").Checked(!owner.replay.controlsHidden).OnClick(func() {
+			owner.replay.controlsHidden = !owner.replay.controlsHidden
+			a.publishUI()
 		})
 	}
 	resetKey := a.keyOf(cmdResetChart)

@@ -644,7 +644,7 @@ func (a *application) priceInput(d *drawing, i int, name string) {
 			return
 		}
 		if v, err := strconv.ParseFloat(strings.TrimSpace(*text), 64); err == nil && !d.Locked && !math.IsInf(v, 0) {
-			d.Pts[i].P = v
+			d.Pts[i].P = reviewRound(v, a.drawingStep(d))
 		}
 		if isPosition(d.Kind) {
 			fixPosition(d)

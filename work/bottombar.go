@@ -152,7 +152,7 @@ func (a *application) seekPending() {
 	bars, _ := a.displayBars()
 	if a.loading || len(bars) == 0 || a.plotW <= 0 {
 		if a.err != "" {
-			a.pendingFit, a.gotoAt = "", 0
+			a.pendingFit, a.gotoAt, a.reviewUntil = "", 0, 0
 		}
 		return
 	}
@@ -176,6 +176,21 @@ func (a *application) seekDate() {
 	}
 	if a.gotoAt < bars[0].T && !a.atStart {
 		a.centerOn(0)
+		return
+	}
+	if a.reviewUntil != 0 {
+		from, until := a.gotoAt, a.reviewUntil
+		a.gotoAt, a.reviewUntil = 0, 0
+		lo := sort.Search(n, func(i int) bool { return bars[i].T >= from })
+		hi := sort.Search(n, func(i int) bool { return bars[i].T >= until })
+		if hi <= lo {
+			a.notify("所选时间内没有可见 K 线", "")
+			return
+		}
+		a.view.spacing, a.view.offset = reviewFrame(n, lo, hi, a.plotW, minSpacing, a.widest())
+		a.clampView(&a.view, a.plotW, n)
+		a.scale = prices{}
+		a.syncTime()
 		return
 	}
 	i := max(sort.Search(n, func(i int) bool { return bars[i].T > a.gotoAt })-1, 0)
@@ -217,6 +232,7 @@ func (a *application) openGoto() {
 		layout = gotoLayouts[0]
 	}
 	a.gotoOpen, a.gotoErr, a.gotoFocus = true, "", true
+	a.reviewEnd = ""
 	a.gotoText = at.In(a.set.Chart.loc()).Format(layout)
 }
 
@@ -228,6 +244,7 @@ func (a *application) submitGoto() {
 	for _, l := range gotoLayouts {
 		if t, err := time.ParseInLocation(l, s, a.set.Chart.loc()); err == nil {
 			a.gotoOpen, a.gotoErr = false, ""
+			a.reviewUntil = 0
 			a.gotoAt = t.UnixMilli()
 			if len(a.bars) > 0 && !a.loading && a.plotW > 0 {
 				a.seekDate()
@@ -247,10 +264,11 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 	dialogBase(&a.gotoOpen, func(backdrop, panel ui.Element) {
 		backdrop.Style(mygostyle.Background(mygostyle.RGBA(0, 0, 0, 0.45)))
 
-		panel.Style(mygostyle.Width(340), mygostyle.Radius(10), mygostyle.Background(k.bg), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{Y: 12, Blur: 40, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Label(lang.T("转到日期"))
+		panel.Style(mygostyle.Width(420), mygostyle.Radius(10), mygostyle.Background(k.bg), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{Y: 12, Blur: 40, Color: mygostyle.RGBA(0, 0, 0, 0.35)})).Label(lang.T("转到日期"))
 		ui.Column().Style(mygostyle.Width(mygostyle.Fill)).Children(func() {
 			dialogHeader(t, k, "转到日期", "关闭", func() { a.gotoOpen = false; a.publishUI() })
 			ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Padding(0, 20, 18, 20), mygostyle.Gap(8)).Children(func() {
+				ui.Text("开始 / 回放时刻（图表时区）")
 				gotoTextValue := ui.NewSignal(a.gotoText)
 				in := ui.TextInput(gotoTextValue).OnChange(func() { a.gotoText = gotoTextValue.Peek() })
 				in.Key("goto-input").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34), mygostyle.FontSize(14), mygostyle.FontFeatures("tnum"), mygostyle.Background(k.field)).Label(lang.T("日期"))
@@ -258,6 +276,12 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 					in.Focus()
 					a.gotoFocus = false
 				}
+				end := ui.NewSignal(a.reviewEnd)
+				ui.TextInput(end).OnChange(func() { a.reviewEnd = end.Peek() }).Key("review-end").Placeholder("区间结束（不含），如 2026-12-02 16:00").Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(34))
+				ui.Row().Style(mygostyle.Gap(8)).Children(func() {
+					ui.Button("铺满区间").Key("review-range").OnClick(func() { a.submitReview(false) })
+					ui.Button("从开始时刻回放").Key("review-start").OnClick(func() { a.submitReview(true) })
+				})
 				message := modelValue(a, func() string { return a.gotoErr })
 				ui.DynamicOn(message.Get, func(err string) {
 					if err != "" {
@@ -273,7 +297,11 @@ func (a *application) gotoDialog(t *ui.Theme, k palette) {
 						a.publishUI()
 					})
 					submit := func() {
-						a.submitGoto()
+						if strings.TrimSpace(a.reviewEnd) != "" {
+							a.submitReview(false)
+						} else {
+							a.submitGoto()
+						}
 					}
 					ui.PrimaryButton(lang.T("转到")).Key("goto-go").Label(lang.T("转到")).OnClick(submit)
 					in.OnSubmit(submit)

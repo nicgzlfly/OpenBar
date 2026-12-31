@@ -295,8 +295,8 @@ func (a *application) newDrawing(kind string, id int64, n int) drawing {
 		d = builtinDrawing(kind)
 	}
 	d.ID, d.Kind, d.Pts = id, kind, make([]point, n)
-	if kind == "text" && d.Text == "" {
-		d.Text = lang.T("文字")
+	if kind == "text" || kind == "callout" {
+		d.Text = ""
 	}
 	return d
 }
@@ -317,8 +317,6 @@ func builtinDrawing(kind string) drawing {
 		d.Width, d.Levels = 1, gannLevels()
 	case "avwap":
 		d.Color, d.BandMult, d.Back, d.Opacity = hx("#2962ff"), 1, triOn, 0.1
-	case "text":
-		d.Text = lang.T("文字")
 	case "long", "short":
 		d.Width = 1
 	case "vprange":

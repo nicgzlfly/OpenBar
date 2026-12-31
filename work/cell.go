@@ -106,10 +106,12 @@ type cell struct {
 
 	// What waits for the bars: a range of the bottom bar's to fit, by
 	// key, and a time to go to (Unix ms, 0 for none).
-	pendingFit string
-	gotoAt     int64
-	ivFit      int     // the gen whose session 分时 fitted the view to
-	ivRef      float64 // the close 分时's prices are spread around, 0 for none
+	pendingFit  string
+	reviewUntil int64
+	reviewEnd   string
+	gotoAt      int64
+	ivFit       int     // the gen whose session 分时 fitted the view to
+	ivRef       float64 // the close 分时's prices are spread around, 0 for none
 
 	// The indicators, each chart its own, and their values and panes.
 	indicators   []indicator

@@ -224,6 +224,11 @@ func (a *application) add(d drawing) {
 // cursor, or keeps the tool in hand: with 保持绘图模式 on, and the brush
 // always, as writing or sketching takes many strokes.
 func (a *application) finish(d drawing) {
+	if tick := a.drawingStep(&d); tick > 0 {
+		for i := range d.Pts {
+			d.Pts[i].P = reviewRound(d.Pts[i].P, tick)
+		}
+	}
 	a.add(d)
 	a.creating, a.drag, a.justDrawn = nil, dragNone, d.ID
 	if !a.set.StayDrawing && d.Kind != "brush" {
@@ -355,12 +360,12 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 		return true
 	}
 	mg, shift := a.magnet(ev.Mods&ui.Cmd != 0), ev.Mods&ui.Shift != 0
-	snap := func() point { return m.snap(ev.X, ev.Y, mg) }
+	snap := func() point { return a.alignPoint(m.snap(ev.X, ev.Y, mg), m.pane) }
 	// aim is where the drawing's next point goes: as snap, or, with Shift
 	// held, on a line from the point before across, down or at 45°.
 	aim := func() point {
 		if d := a.creating; d != nil && shift && (d.Kind == "path" || a.stage == 1 && angled(d.Kind)) {
-			return m.angleSnap(d.Pts[a.stage-1], ev.X, ev.Y)
+			return a.alignPoint(m.angleSnap(d.Pts[a.stage-1], ev.X, ev.Y), m.pane)
 		}
 		return snap()
 	}
@@ -561,7 +566,7 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 		if shift && a.handle < 2 && angled(d.Kind) {
 			pt = m.angleSnap(d.Pts[1-a.handle], x, y)
 		}
-		grips(d)[a.handle].set(d, pt)
+		grips(d)[a.handle].set(d, a.alignPoint(pt, m.pane))
 		if d.Kind == "avwap" {
 			clampAVWAPAnchor(d, m.bars)
 		}
@@ -573,8 +578,15 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 	}
 	bars := int(math.Round(float64((x - a.pressX) / m.v.spacing)))
 	copy(d.Pts, m.move(a.orig, bars, y-a.pressY))
+	// Quantize one translation so moving a channel preserves its geometry.
+	if tick := a.drawingStep(d); tick > 0 && len(a.orig) > 0 && len(a.orig) == len(d.Pts) {
+		delta := reviewRound(d.Pts[0].P, tick) - a.orig[0].P
+		for i := range d.Pts {
+			d.Pts[i].P = a.orig[i].P + delta
+		}
+	}
 	if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" { // held anywhere along it, its price is what moves
-		d.Pts[0].P = m.snap(x, m.y(d.Pts[0].P), mg).P
+		d.Pts[0].P = a.alignPoint(m.snap(x, m.y(d.Pts[0].P), mg), m.pane).P
 	}
 	if d.Kind == "avwap" {
 		clampAVWAPAnchor(d, m.bars)
@@ -1044,11 +1056,14 @@ func (a *application) drawingBarItems(t *ui.Theme, k palette, d *drawing, tool d
 		}
 		if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" {
 			step := math.Pow(10, -float64(a.drawingDecimals(d, d.Pts[0].P)))
+			if tick := a.drawingStep(d); tick > 0 {
+				step = tick
+			}
 			pValue := ui.NewSignal(d.Pts[0].P)
 			ui.NumberInput(pValue, -1e15, 1e15, step, preciseInput).OnChange(func() {
 				if !a.drawingLocked(d) {
 					a.remember("price:" + id)
-					d.Pts[0].P = pValue.Peek()
+					d.Pts[0].P = reviewRound(pValue.Peek(), a.drawingStep(d))
 					a.save()
 				}
 			}).Key("drawing-price").Style(s.Width(170)).ReadOnly(a.drawingLocked(d)).Label(lang.T("价格")).Tooltip(lang.T("价格"))
