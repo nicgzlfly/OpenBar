@@ -20,7 +20,6 @@ import (
 // it is; between frames that is the active one, which the toolbar, the
 // watchlist and the keys act on.
 type cell struct {
-	sourceMode                   string
 	sourceEpoch                  int64
 	chartEl                      ui.Element
 	hoveredBar                   *ui.Signal[int]
@@ -336,8 +335,11 @@ type sharedFeed struct {
 // source's.
 func (a *application) feedKey(sym, iv string) string {
 	key := sym + " " + iv
+	if market.Recoverable(sym, iv) {
+		key += " " + a.set.futuresSource(sym)
+	}
 	if a.cell != nil && market.Recoverable(sym, iv) && a.sourceEpoch != 0 {
-		key += " " + a.sourceMode + " " + time.Unix(0, a.sourceEpoch).Format(time.RFC3339Nano)
+		key += " " + time.Unix(0, a.sourceEpoch).Format(time.RFC3339Nano)
 	}
 	if strings.HasPrefix(sym, "CME:") && a.set.FuturesRTH {
 		key += " rth"

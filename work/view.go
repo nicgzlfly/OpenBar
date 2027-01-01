@@ -686,9 +686,12 @@ func (a *application) status(t *ui.Theme, k palette) {
 		if src == "Sina" {
 			src = "新浪"
 		}
-		mode := a.sourceMode
-		if mode == "" {
-			mode = "自动"
+		mode := a.share.recovery.Mode
+		if src == "缓存" || src == "请求中" || src == "无数据" {
+			src = mode + " · " + src
+		}
+		if mode == "Sina" && a.intervalMs()%300000 != 0 {
+			src = "新浪 · 周期不支持"
 		}
 		stamp := ""
 		if n := len(a.bars); n > 0 {
@@ -700,7 +703,7 @@ func (a *application) status(t *ui.Theme, k palette) {
 			}
 		}
 		text = src + " · " + text + " " + stamp
-		tip = text + "（图表时区） · " + mode + " · 右键切换行情源或强制刷新"
+		tip = text + "（图表时区） · " + mode + " · 左键切换行情源或强制刷新"
 		if note != "" {
 			tip += "\n" + note
 		}
@@ -722,24 +725,37 @@ func (a *application) status(t *ui.Theme, k palette) {
 	}
 	row.Tooltip(tip)
 	if recoverable {
-		row.ContextMenu(a.menu(func(m *ui.Menu) {
-			reload := func(mode string) {
-				if a.replay.active {
+		row.Style(mygostyle.Cursor(mygostyle.CursorPointer))
+		menu := a.menu(func(m *ui.Menu) {
+			sym := a.symbol
+			m.Item("强制刷新").OnClick(func() {
+				if a.symbol != sym || a.replay.active {
 					return
 				}
-				a.sourceMode = mode
 				a.sourceEpoch = time.Now().UnixNano()
-				a.open(a.symbol, a.interval)
-			}
-			m.Item("强制刷新并补缺").OnClick(func() { reload(a.sourceMode) })
-			for _, opt := range []struct{ id, label string }{{"", "自动切换"}, {"Q1", "Yahoo Query1"}, {"Q2", "Yahoo Query2"}, {"Sina", "新浪期货"}} {
+				a.open(sym, a.interval)
+			})
+			for _, opt := range []struct{ id, label string }{{"Q1", "Yahoo Query1"}, {"Q2", "Yahoo Query2"}, {"Sina", "新浪期货"}} {
 				label := opt.label
-				if opt.id == a.sourceMode {
+				if opt.id == a.set.futuresSource(sym) {
 					label = "✓ " + label
 				}
-				m.Item(label).Disabled(opt.id == "Sina" && a.intervalMs()%300000 != 0).OnClick(func() { reload(opt.id) })
+				m.Item(label).Disabled(opt.id == "Sina" && a.intervalMs()%300000 != 0).OnClick(func() {
+					if a.symbol != sym || a.replay.active || opt.id == a.set.futuresSource(sym) {
+						return
+					}
+					if sym == "CME:ES" {
+						a.set.ESSource = opt.id
+					} else {
+						a.set.NQSource = opt.id
+					}
+					a.save()
+					a.reopen(func(s string) bool { return s == sym })
+				})
 			}
-		}))
+		})
+		row.Menu(menu)
+		row.ContextMenu(menu)
 	}
 	row.Children(func() {
 		ui.Box().Style(mygostyle.Width(7), mygostyle.Height(7), mygostyle.Radius(3.5), mygostyle.Background(col))

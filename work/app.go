@@ -890,10 +890,7 @@ func (a *application) open(sym, iv string) {
 	f := &sharedFeed{key: key, stop: stop, cells: []*cell{a.cell}, cacheGroup: cacheGroup}
 	a.feeds[key], a.share = f, f
 	if y, ok := a.barFeedOf(sym).(market.Yahoo); ok && market.Recoverable(sym, iv) {
-		if a.sourceMode == "Sina" && a.intervalMs()%300000 != 0 {
-			a.sourceMode = ""
-		}
-		f.recovery = &market.Recovery{Yahoo: y, Mode: a.sourceMode}
+		f.recovery = &market.Recovery{Yahoo: y, Mode: a.set.futuresSource(sym)}
 	}
 	feed := a.barFeed(sym)
 	_, known := a.infos[sym]
@@ -2027,8 +2024,12 @@ func (a *application) barFeed(sym string) market.Feed {
 
 func (a *application) barFeedFor(sym, iv string) market.Feed {
 	f := a.barFeedOf(sym)
-	if a.cell != nil && a.share != nil && a.share.recovery != nil && sym == a.symbol && iv == a.interval {
-		f = a.share.recovery
+	if y, ok := f.(market.Yahoo); ok && market.Recoverable(sym, iv) {
+		if a.cell != nil && a.share != nil && a.share.recovery != nil && sym == a.symbol && iv == a.interval {
+			f = a.share.recovery
+		} else {
+			f = &market.Recovery{Yahoo: y, Mode: a.set.futuresSource(sym)}
+		}
 	}
 	// MT5's are on this computer already, and what is kept of them would
 	// outlive a change of broker or of its server time; so are HIST:'s.
