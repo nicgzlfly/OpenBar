@@ -166,6 +166,10 @@ func (a *application) findCross(c *cell, hx, hy float32, over bool) {
 	price := math.NaN()
 	if hy < a.plotH {
 		price = a.roundPrice(c.symbol, a.shown.at(hy, a.axis))
+		if pt, ok := a.previewAnchor(a.mapper(), hx, hy); ok {
+			a.cross = crossPoint{from: c, t: pt.T, price: pt.P}
+			return
+		}
 	}
 	_, t := a.hoverSlot(hx)
 	a.cross = crossPoint{from: c, t: t, price: price}

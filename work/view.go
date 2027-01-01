@@ -881,6 +881,8 @@ func (a *application) chart(t *ui.Theme, k palette) {
 				cursor = mygostyle.CursorResizeNS
 			case len(a.bars) == 0 || hx > a.plotW:
 				cursor = mygostyle.CursorDefault
+			case over && hy >= 0 && hy < a.plotH && hx >= 0 && hx < a.plotW && a.tool != "" && a.tool != "brush":
+				cursor = mygostyle.CursorNone
 			case a.drag == dragNone && over && a.tool == "" && a.creating == nil && tagPart != partNone:
 				cursor = mygostyle.CursorPointer
 				if tagPart == partSL || tagPart == partTP {
@@ -1046,7 +1048,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			}
 		})
 		if dot {
-			pointerDot(p, r.X+hx, r.Y+hy, k)
+			a.on(cl, func() { x, y := a.previewXY(hx, hy); pointerDot(p, r.X+x, r.Y+y, k) })
 		}
 	})
 	countdownAxis = ui.Box().Key("bar-countdown").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Bottom(0), mygostyle.Right(0), mygostyle.Width(axisW)).IgnoreInput(true)

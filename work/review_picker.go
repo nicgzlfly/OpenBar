@@ -121,7 +121,7 @@ func (a *application) reviewPicker(t *ui.Theme, k palette) {
 		}).Label(lang.T("操作"))
 	}
 	ui.Row().Style(s.Gap(20), s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-		ui.Calendar(calendar).Browse().OnChoose(choose).Label(lang.T("日期"))
+		reviewCalendar(t, k, calendar, date, lastDate, mode, focusEnd, choose)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(10)).Children(func() {
 			muted := func(str string) { ui.Text(str).Style(s.FontSize(12), s.TextColor(t.TextMuted)) }
 			ui.DynamicOn(mode.Get, func(idx int) {

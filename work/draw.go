@@ -697,7 +697,8 @@ func (a *application) installChartLayer(c *cell, state *chartRenderState) {
 				}
 				a.drawCrosshair(p, r, k, state.hx, state.hy, state.over, &timer, state.overlay)
 				if dot {
-					pointerDot(p, r.X+state.hx, r.Y+state.hy, k)
+					x, y := a.previewXY(state.hx, state.hy)
+					pointerDot(p, r.X+x, r.Y+y, k)
 				}
 			})
 			if left := timer.deadline - p.Now().UnixMilli(); timer.deadline != 0 && left > 0 {
@@ -1170,6 +1171,14 @@ func (a *application) drawCrosshair(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 	if over && !a.draggingLine() && hx >= 0 && hx < plot.W && hy >= 0 && r.Y+hy < bottom {
 		slot, t := a.hoverSlot(hx)
 		cx, cy := mid(plot.X+v.x(slot, plot.W, n)), mid(r.Y+hy)
+		price := a.roundPrice(a.symbol, m.sc.at(hy, m.ax))
+		if hy < plot.H {
+			if pt, ok := a.previewAnchor(m, hx, hy); ok {
+				price = pt.P
+				cx = mid(plot.X + m.x(pt.T))
+				t = pt.T
+			}
+		}
 		cross := st.Cross.or(k.cross)
 		dash(p, cx, plot.Y, cx, bottom, px, cross, st.CrossStyle)
 		across := func(top, h float32, text string) {
@@ -1181,7 +1190,7 @@ func (a *application) drawCrosshair(p *ui.Painter, r ui.Rect, k palette, hx, hy 
 		}
 		if hy < plot.H {
 			// Read the same unrounded pointer coordinate as the drawing tool.
-			price := a.roundPrice(a.symbol, m.sc.at(hy, m.ax))
+
 			cy = mid(y(price))
 			across(plot.Y, plot.H, priceText(price))
 			cy = mid(r.Y + hy)

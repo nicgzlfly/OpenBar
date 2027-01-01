@@ -182,3 +182,60 @@ func TestReviewClockDST(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestReviewInlineMultiline(t *testing.T) {
+	a, tt := drawApp(t)
+	click(t, tt, "文字")
+	clickPlot(tt, a, 300, 200)
+	tt.Frame()
+	tt.Type("突破")
+	tt.Key(0, ui.KeyEnter)
+	tt.Type("等待回测")
+	tt.Frame()
+	tt.Frame()
+	if got := drawings(a)[0].Text; got != "突破\n等待回测" {
+		t.Fatalf("Enter in note: %q", got)
+	}
+	shot(t, tt, "inline-edit")
+	clickPlot(tt, a, 590, 380)
+	tt.Frame()
+	shot(t, tt, "inline-finished")
+	clickPlot(tt, a, 312, 201)
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("继续")
+	tt.Frame()
+	tt.Frame()
+	if got := drawings(a)[0].Text; got != "继续" {
+		t.Fatalf("click to edit: %q", got)
+	}
+}
+
+func TestReviewSnapBeforePress(t *testing.T) {
+	for _, strong := range []bool{false, true} {
+		a, tt := drawApp(t)
+		tt.Frame()
+		tt.Frame()
+		a.set.Magnet = true
+		a.set.StrongMagnet = strong
+		a.tool = "trend"
+		m := a.mapper()
+		i := a.hoverBar(300, 200, true)
+		x, y := m.x(m.bars[i].T), m.y(m.bars[i].L)+6
+		if strong {
+			y += 40
+		}
+		wx, wy := win(a, x, y)
+		tt.MoveTo(testPoint(wx, wy))
+		tt.Frame()
+		before := a.cross
+		if before.price != reviewRound(m.bars[i].L, m.tick) {
+			t.Fatalf("expected low before click, got %v vs %v", before.price, m.bars[i].L)
+		}
+		shot(t, tt, "magnet-before")
+		clickPlot(tt, a, x, y)
+		if a.creating == nil || a.creating.Pts[0].P != before.price || a.creating.Pts[0].T != before.t {
+			t.Fatal("preview differs from placed point")
+		}
+	}
+}

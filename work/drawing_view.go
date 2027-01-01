@@ -435,9 +435,12 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			return false
 		}
 		a.sel, a.indSel = d.ID, 0
+		if textFirst(d.Kind) && !a.drawingLocked(d) {
+			a.editText = true
+		}
 		// Its settings, as TradingView opens them; not for the press that
 		// comes on the click that just drew it, to drag it.
-		if ev.Clicks >= 2 && !justDrawn {
+		if ev.Clicks >= 2 && !justDrawn && !textFirst(d.Kind) {
 			a.openDrawing(d.ID)
 			return true
 		}
@@ -950,6 +953,13 @@ func (a *application) drawingBar(t *ui.Theme, k palette) {
 	})
 	// Undo and dialog cancellation can replace the drawing under the same ID.
 	// Bind controls to the drawing currently owned by this cell.
+	if !a.mobile && textFirst(d.Kind) && !a.drawingLocked(d) {
+		ui.DynamicOn(selection.Get, func(cur *drawing) {
+			if cur != nil && textFirst(cur.Kind) {
+				a.on(cl, func() { a.inlineNote(cur, k) })
+			}
+		})
+	}
 	ui.Box().Key("drawing-bar-area").Style(s.Position(s.Absolute), s.Top(58), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true).Children(func() {
 		a.floatingBar(t, k, "drawing", &a.set.DrawBarX, &a.set.DrawBarY, lang.T("按住拖动工具栏"), func(grip func()) {
 			ui.DynamicOn(selection.Get, func(current *drawing) {
@@ -977,12 +987,14 @@ func (a *application) drawingBarItems(t *ui.Theme, k palette, d *drawing, tool d
 		}
 		switch d.Kind {
 		case "text", "callout", "arrow_up", "arrow_down":
-			pValue := ui.NewSignal(d.Text)
-			in := ui.TextInput(pValue).OnChange(func() { a.remember("text:" + id); d.Text = pValue.Peek(); a.save() }).Placeholder(lang.T("文字"))
-			in.Key("drawing-text").Style(s.Width(150), s.FontSize(13)).Label(lang.T("文字内容"))
-			if a.editText {
-				in.Focus()
-				a.editText = false
+			if !textFirst(d.Kind) || a.mobile {
+				pValue := ui.NewSignal(d.Text)
+				in := ui.TextInput(pValue).OnChange(func() { a.remember("text:" + id); d.Text = pValue.Peek(); a.save() }).Placeholder(lang.T("文字"))
+				in.Key("drawing-text").Style(s.Width(150), s.FontSize(13)).Label(lang.T("文字内容"))
+				if a.editText {
+					in.Focus()
+					a.editText = false
+				}
 			}
 			sizes, size, tip := drawTextSizes, int(textSize(d)), "文字大小"
 			if _, arrow := arrowKind(d.Kind); arrow {
