@@ -235,6 +235,9 @@ func (a *application) finish(d drawing) {
 		a.tool = ""
 	}
 	a.editText = textFirst(d.Kind)
+	if a.editText && !a.mobile {
+		a.inlineID = d.ID
+	}
 }
 
 // toggleLock locks the drawing id, or unlocks it.
@@ -419,6 +422,7 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			a.drag, a.pressX, a.pressY, a.dragged = dragCreate, ev.X, ev.Y, false
 			return true
 		}
+		a.inlineID = 0
 		d, h := a.hitDrawing(m, ev.X, ev.Y)
 		justDrawn := d != nil && d.ID == a.justDrawn
 		a.justDrawn = 0
@@ -435,8 +439,10 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			return false
 		}
 		a.sel, a.indSel = d.ID, 0
-		if textFirst(d.Kind) && !a.drawingLocked(d) {
+		if textFirst(d.Kind) && !a.drawingLocked(d) && ev.Clicks >= 2 && !a.mobile {
+			a.inlineID = d.ID
 			a.editText = true
+			return true
 		}
 		// Its settings, as TradingView opens them; not for the press that
 		// comes on the click that just drew it, to drag it.
@@ -953,7 +959,7 @@ func (a *application) drawingBar(t *ui.Theme, k palette) {
 	})
 	// Undo and dialog cancellation can replace the drawing under the same ID.
 	// Bind controls to the drawing currently owned by this cell.
-	if !a.mobile && textFirst(d.Kind) && !a.drawingLocked(d) {
+	if !a.mobile && a.inlineID == d.ID && textFirst(d.Kind) && !a.drawingLocked(d) {
 		ui.DynamicOn(selection.Get, func(cur *drawing) {
 			if cur != nil && textFirst(cur.Kind) {
 				a.on(cl, func() { a.inlineNote(cur, k) })

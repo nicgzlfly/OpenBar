@@ -86,7 +86,7 @@ func (a *application) inlineNote(d *drawing, k palette) {
 			a.save()
 			cl.repaintData()
 		})
-	}).OnSubmit(func() { cl.sel = 0; a.publishUI() })
+	}).OnSubmit(func() { cl.inlineID = 0; cl.sel = 0; a.publishUI() })
 	in.Key("drawing-text-"+id).Label(lang.T("文字内容")).Style(s.Position(s.Absolute), s.Left(func() float32 { return pos.Get().x }), s.Top(func() float32 { return pos.Get().y }), s.Width(func() float32 { return pos.Get().w }), s.MaxHeight(220), s.Padding(5, 6), s.FontSize(float32(textSize(d))), s.Background(k.bg), s.TextColor(drawColor(d, k)), s.BorderColor(k.accent), s.BorderWidth(1), s.Radius(3))
 	if a.editText {
 		in.Focus()

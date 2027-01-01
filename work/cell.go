@@ -79,6 +79,7 @@ type cell struct {
 	dragged        bool
 	orig           []point
 	editText       bool
+	inlineID       int64
 	textPick       choice[string]
 	textBox        map[int64]ui.Rect // texts as the last frame drew them
 	barFor         int64             // the drawing the bar showed last frame

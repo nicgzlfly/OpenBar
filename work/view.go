@@ -1114,13 +1114,13 @@ func (a *application) chart(t *ui.Theme, k palette) {
 				a.on(cl, func() { a.scaleButtons(k, nearAxis) })
 			})
 			type selection struct {
-				id                       int64
-				creating, hidden, locked bool
+				id                                int64
+				creating, hidden, locked, editing bool
 			}
 			sel := modelValue(a, func() selection {
 				var d *drawing
 				a.on(cl, func() { d = a.drawingByID(cl.sel) })
-				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked}
+				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked, cl.inlineID != 0 && cl.inlineID == cl.sel}
 			})
 			ui.DynamicOn(sel.Get, func(selection) { a.on(cl, func() { a.drawingBar(t, k) }) })
 			if a.phone {

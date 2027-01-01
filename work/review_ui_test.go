@@ -201,13 +201,37 @@ func TestReviewInlineMultiline(t *testing.T) {
 	tt.Frame()
 	shot(t, tt, "inline-finished")
 	clickPlot(tt, a, 312, 201)
+	if _, ok := tt.Find("文字内容"); ok || a.sel == 0 {
+		t.Fatal("single click must select without editing")
+	}
+	wx, wy := win(a, 312, 201)
+	tt.ClickCount(testPoint(wx, wy), 2)
+	tt.Frame()
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("继续")
 	tt.Frame()
 	tt.Frame()
 	if got := drawings(a)[0].Text; got != "继续" {
-		t.Fatalf("click to edit: %q", got)
+		t.Fatalf("double click to edit: %q", got)
+	}
+}
+
+func TestReviewDragNote(t *testing.T) {
+	a, tt := drawApp(t)
+	click(t, tt, "文字")
+	clickPlot(tt, a, 300, 200)
+	tt.Type("拖动文字")
+	tt.Frame()
+	tt.Frame()
+	clickPlot(tt, a, 580, 360)
+	orig := drawings(a)[0].Pts[0]
+	clickPlot(tt, a, 318, 201)
+	x, y := win(a, 318, 201)
+	tt.Drag(testPoint(x, y), testPoint(x+90, y+55))
+	tt.Frame()
+	if d := drawings(a)[0]; d.Pts[0] == orig || d.Text != "拖动文字" || a.inlineID != 0 {
+		t.Fatal("drag must move note without editing")
 	}
 }
 
