@@ -180,6 +180,8 @@ func drawingStyleFieldSchema(t reflect.Type, name string) map[string]any {
 		s["type"] = "integer"
 	case reflect.Float64:
 		s["type"] = "number"
+	case reflect.Array:
+		s["type"], s["items"], s["minItems"], s["maxItems"] = "array", drawingStyleFieldSchema(t.Elem(), ""), t.Len(), t.Len()
 	case reflect.Slice:
 		s["type"], s["items"] = "array", drawingStyleFieldSchema(t.Elem(), "")
 	case reflect.Struct:
@@ -195,7 +197,9 @@ func drawingStyleFieldSchema(t reflect.Type, name string) map[string]any {
 		s["enum"], s["description"] = []int{0, 1, 2}, "0=solid, 1=dashed, 2=dotted"
 	case "TextH", "TextV":
 		s["minimum"], s["maximum"] = 0.0, 3.0
-	case "LevelText":
+	case "WrapWidth":
+		s["minimum"], s["maximum"] = 0.0, 16384.0
+	case "StatPlace", "LevelText":
 		s["minimum"], s["maximum"] = 0.0, 2.0
 	case "LabelSide":
 		s["minimum"], s["maximum"] = 0.0, 1.0

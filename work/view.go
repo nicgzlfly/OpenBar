@@ -1116,11 +1116,16 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			type selection struct {
 				id                                int64
 				creating, hidden, locked, editing bool
+				font                              float64
 			}
 			sel := modelValue(a, func() selection {
 				var d *drawing
 				a.on(cl, func() { d = a.drawingByID(cl.sel) })
-				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked, cl.inlineID != 0 && cl.inlineID == cl.sel}
+				var font float64
+				if d != nil {
+					font = d.Size
+				}
+				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked, cl.inlineID != 0 && cl.inlineID == cl.sel, font}
 			})
 			ui.DynamicOn(sel.Get, func(selection) { a.on(cl, func() { a.drawingBar(t, k) }) })
 			if a.phone {

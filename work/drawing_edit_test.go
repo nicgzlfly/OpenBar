@@ -88,6 +88,12 @@ func TestCopyAndPaste(t *testing.T) {
 	clickPlot(tt, a, 500, 120)
 	orig := drawings(a)[0]
 	want := a.mapper().move(orig.Pts, 3, 16)
+	// A copied series moves by one tick-aligned price delta for all anchors.
+	tick := a.tick(a.symbol)
+	delta := reviewRound(want[0].P-orig.Pts[0].P, tick)
+	for i := range want {
+		want[i].P = reviewRound(orig.Pts[i].P+delta, tick)
+	}
 	click(t, tt, "复制画线")
 	ds := drawings(a)
 	if len(ds) != 2 || a.sel != ds[1].ID || ds[1].ID == orig.ID || ds[1].Pts[0] != want[0] || ds[1].Pts[1] != want[1] {

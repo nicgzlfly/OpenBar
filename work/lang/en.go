@@ -2,6 +2,16 @@ package lang
 
 // en is OpenBar's words in English, by their Chinese.
 var en = map[string]string{
+	"线上文字":  "Line text",
+	"价格变化":  "Price change",
+	"百分比变化": "Percent change",
+	"K线数":   "Bar count",
+	"持续时间":  "Duration",
+	"角度":    "Angle",
+	"统计位置":  "Stats position",
+	"档位备注":  "Level note",
+	"自动换行":  "Wrap text",
+
 	"自定义区间":       "Custom range",
 	"选择回放日期":      "Select replay date",
 	"首个可回放点（已加载）": "First replay point (loaded)",
