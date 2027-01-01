@@ -889,6 +889,12 @@ func (a *application) open(sym, iv string) {
 	ctx, stop := context.WithCancel(context.Background())
 	f := &sharedFeed{key: key, stop: stop, cells: []*cell{a.cell}, cacheGroup: cacheGroup}
 	a.feeds[key], a.share = f, f
+	if y, ok := a.barFeedOf(sym).(market.Yahoo); ok && market.Recoverable(sym, iv) {
+		if a.sourceMode == "Sina" && a.intervalMs()%300000 != 0 {
+			a.sourceMode = ""
+		}
+		f.recovery = &market.Recovery{Yahoo: y, Mode: a.sourceMode}
+	}
 	feed := a.barFeed(sym)
 	_, known := a.infos[sym]
 	a.spawn(func() { a.feed(ctx, f, feed, sym, iv, !known) })
@@ -2021,6 +2027,9 @@ func (a *application) barFeed(sym string) market.Feed {
 
 func (a *application) barFeedFor(sym, iv string) market.Feed {
 	f := a.barFeedOf(sym)
+	if a.cell != nil && a.share != nil && a.share.recovery != nil && sym == a.symbol && iv == a.interval {
+		f = a.share.recovery
+	}
 	// MT5's are on this computer already, and what is kept of them would
 	// outlive a change of broker or of its server time; so are HIST:'s.
 	if a.icons.dir != "" && !market.IsMT5(sym) && !market.IsHistory(sym) {

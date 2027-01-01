@@ -377,7 +377,8 @@ func (f *cachedBarFeed) InitialKlines(ctx context.Context, symbol, interval stri
 			bars = cachedTail(snapshot, max(limit, fullPageBars))
 		}
 		lock.Unlock()
-		if len(bars) >= limit && ctx.Err() == nil {
+		_, recovering := f.Feed.(*market.Recovery)
+		if (len(bars) >= limit || recovering && len(bars) > 0) && ctx.Err() == nil {
 			preview(bars)
 		}
 	}
@@ -422,11 +423,17 @@ func (f *cachedBarFeed) klines(ctx context.Context, symbol, interval string, end
 	snapshot, ok := f.read(key)
 	if end > 0 {
 		if ok {
-			if bars := cachedPage(snapshot, end, limit); bars != nil {
+			_, repair := f.Feed.(*market.Recovery)
+			if bars := cachedPage(snapshot, end, limit); bars != nil && (!repair || time.Since(time.UnixMilli(end)) > 59*24*time.Hour) {
 				return bars, nil
 			}
 		}
 		got, err := f.Feed.Klines(ctx, symbol, interval, end, limit)
+		if _, repair := f.Feed.(*market.Recovery); repair && ok && len(got) == 0 && ctx.Err() == nil {
+			if page := cachedPage(snapshot, end, limit); page != nil {
+				return page, nil
+			}
+		}
 		if err != nil {
 			return got, err
 		}
@@ -434,7 +441,8 @@ func (f *cachedBarFeed) klines(ctx context.Context, symbol, interval string, end
 		return got, nil
 	}
 	if ok {
-		if cached := cachedLatest(snapshot, limit); cached != nil {
+		_, repair := f.Feed.(*market.Recovery)
+		if cached := cachedLatest(snapshot, limit); cached != nil && !(repair && limit > 2) {
 			if limit <= 2 {
 				got, err := f.Feed.Klines(ctx, symbol, interval, 0, limit)
 				if ctx.Err() != nil {
@@ -543,6 +551,11 @@ func (f *cachedBarFeed) save(file string, key klineCacheKey, got []market.Bar, e
 	now := c.nowLocked().UnixMilli()
 	c.disk.Unlock()
 	snapshot, ok := c.readLocked(file, key, false)
+	if r, repair := f.Feed.(*market.Recovery); repair && ok {
+		if src, _ := r.Status(); src == "Sina" && (revisedKlines(snapshot.Bars, got) || repeatedKlines(key, mergeKlines(snapshot.Bars, got))) {
+			return
+		}
+	}
 	if !ok || revisedKlines(snapshot.Bars, got) || repeatedKlines(key, mergeKlines(snapshot.Bars, got)) {
 		snapshot = klineSnapshot{Version: klineCacheVersion, Key: key}
 	}

@@ -400,14 +400,28 @@ func (a *application) toolbar(t *ui.Theme, k palette) {
 			ui.DynamicOn(modelValue(a, func() string { return a.set.Chart.Watchlist }).Get, func(string) { a.watchButton(t, k) })
 			a.gearButton(t, k)
 			type streamStatus struct {
-				state  int
-				replay bool
-				err    string
-				sym    string
-				feed   market.FeedMeta
+				state                        int
+				replay                       bool
+				err                          string
+				sym                          string
+				feed                         market.FeedMeta
+				source, note, interval, zone string
+				last, minute                 int64
+				subscription                 *sharedFeed
+				preview                      bool
 			}
 			ui.DynamicOn(modelValue(a, func() streamStatus {
-				return streamStatus{a.stream, a.replay.active, a.err, a.symbol, a.feedMeta(a.symbol)}
+				v := streamStatus{state: a.stream, replay: a.replay.active, err: a.err, sym: a.symbol, feed: a.feedMeta(a.symbol)}
+				if a.share != nil && a.share.recovery != nil && !v.replay {
+					v.subscription, v.preview = a.share, a.share.preview
+					v.source, v.note = a.share.recovery.Status()
+					v.interval, v.zone = a.interval, a.set.Chart.Zone
+					v.minute = time.Now().Unix() / 60
+					if n := len(a.bars); n > 0 {
+						v.last = a.bars[n-1].T
+					}
+				}
+				return v
 			}).Get, func(streamStatus) {
 				a.status(t, k)
 			})
@@ -653,6 +667,44 @@ func (a *application) pairButtons(t *ui.Theme, k palette, cur bool, opts [2]pair
 
 func (a *application) status(t *ui.Theme, k palette) {
 	text, col := a.streamState(t, k)
+	tip := text + " · " + a.feedTip(a.symbol)
+	recoverable := a.share != nil && a.share.recovery != nil && !a.replay.active
+	if recoverable {
+		src, note := a.share.recovery.Status()
+		if src == "" {
+			src = "缓存"
+			if len(a.bars) == 0 {
+				src = "请求中"
+				if a.err != "" {
+					src = "无数据"
+				}
+			}
+		}
+		if a.share.preview {
+			src = "缓存"
+		}
+		if src == "Sina" {
+			src = "新浪"
+		}
+		mode := a.sourceMode
+		if mode == "" {
+			mode = "自动"
+		}
+		stamp := ""
+		if n := len(a.bars); n > 0 {
+			last := a.bars[n-1].T
+			stamp = time.UnixMilli(last).In(a.set.Chart.loc()).Format("01-02 15:04")
+			if market.LateBar(last, a.intervalMs(), a.rth(), time.Now()) {
+				text = "数据滞后"
+				col = k.down
+			}
+		}
+		text = src + " · " + text + " " + stamp
+		tip = text + "（图表时区） · " + mode + " · 右键切换行情源或强制刷新"
+		if note != "" {
+			tip += "\n" + note
+		}
+	}
 	if a.replay.active { // the chart is not the market as it is: never to be taken for it
 		text, col = lang.T("回放中"), k.amber
 	}
@@ -665,7 +717,30 @@ func (a *application) status(t *ui.Theme, k palette) {
 	} else {
 		row.Style(mygostyle.Height(28), mygostyle.Padding(mygostyle.Pad(0, 14, 0, 8).Logical())).Label(text)
 	}
-	row.Tooltip(text + " · " + a.feedTip(a.symbol))
+	if a.replay.active {
+		tip = text + " · " + a.feedTip(a.symbol)
+	}
+	row.Tooltip(tip)
+	if recoverable {
+		row.ContextMenu(a.menu(func(m *ui.Menu) {
+			reload := func(mode string) {
+				if a.replay.active {
+					return
+				}
+				a.sourceMode = mode
+				a.sourceEpoch = time.Now().UnixNano()
+				a.open(a.symbol, a.interval)
+			}
+			m.Item("强制刷新并补缺").OnClick(func() { reload(a.sourceMode) })
+			for _, opt := range []struct{ id, label string }{{"", "自动切换"}, {"Q1", "Yahoo Query1"}, {"Q2", "Yahoo Query2"}, {"Sina", "新浪期货"}} {
+				label := opt.label
+				if opt.id == a.sourceMode {
+					label = "✓ " + label
+				}
+				m.Item(label).Disabled(opt.id == "Sina" && a.intervalMs()%300000 != 0).OnClick(func() { reload(opt.id) })
+			}
+		}))
+	}
 	row.Children(func() {
 		ui.Box().Style(mygostyle.Width(7), mygostyle.Height(7), mygostyle.Radius(3.5), mygostyle.Background(col))
 		if !folded {
