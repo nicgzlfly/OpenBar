@@ -94,7 +94,7 @@ func TestMagnetMenu(t *testing.T) {
 				best, at = d, p
 			}
 		}
-		return at
+		return math.Round(at/m.tick) * m.tick
 	}
 	hline := func(y float32) float64 {
 		t.Helper()
@@ -117,7 +117,7 @@ func TestMagnetMenu(t *testing.T) {
 		t.Fatalf("the strong magnet took a pointer 40 DIPs off to %v, want %v", got, want)
 	}
 	nearMA := m.y(ma[i]) + 3
-	if got := hline(nearMA); got == ma[i] {
+	if got := hline(nearMA); got == math.Round(ma[i]/m.tick)*m.tick {
 		t.Fatal("snapped to the MA with 吸附到指标 off")
 	}
 
@@ -128,7 +128,7 @@ func TestMagnetMenu(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if got := hline(nearMA); got != ma[i] {
+	if got := hline(nearMA); got != math.Round(ma[i]/m.tick)*m.tick {
 		t.Fatalf("吸附到指标 took 3 DIPs off the MA to %v, want the MA's %v", got, ma[i])
 	}
 
@@ -146,7 +146,7 @@ func TestMagnetMenu(t *testing.T) {
 	if got, free := hline(farY), float64(m.sc.at(farY, m.ax)); math.Abs(got-free) > 1e-6*free {
 		t.Fatalf("the weak magnet took a pointer 40 DIPs off to %v, want it where it was, %v", got, free)
 	}
-	if got := hline(nearMA); got != ma[i] {
+	if got := hline(nearMA); got != math.Round(ma[i]/m.tick)*m.tick {
 		t.Fatalf("the weak magnet with 吸附到指标 took 3 DIPs off the MA to %v, want %v", got, ma[i])
 	}
 }
@@ -203,7 +203,7 @@ func TestMagnetDraggingALevel(t *testing.T) {
 		feedPlot(tt, a, ui.PointerEvent{Kind: ui.PointerPress, X: x + 60, Y: y, Clicks: 1})
 		feedPlot(tt, a, ui.PointerEvent{Kind: ui.PointerMove, X: tx, Y: ty})
 		feedPlot(tt, a, ui.PointerEvent{Kind: ui.PointerRelease, X: tx, Y: ty})
-		if got := drawings(a)[0].Pts[0].P; got != to.H {
+		if got := drawings(a)[0].Pts[0].P; got != math.Round(to.H/m.tick)*m.tick {
 			t.Errorf("%s dragged to 6 DIPs above a high: %v, want %v", kind, got, to.H)
 		}
 	}

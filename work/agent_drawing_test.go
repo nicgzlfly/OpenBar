@@ -213,7 +213,7 @@ func TestAPIDrawingStyleSchemaAndRoundtrip(t *testing.T) {
 		t.Fatalf("wrong schema: %+v", props)
 	}
 	levelProps := props["levels"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)
-	if len(levelProps) != 3 || levelProps["v"] == nil || levelProps["c"] == nil || levelProps["off"] == nil {
+	if len(levelProps) != 4 || levelProps["note"] == nil || levelProps["v"] == nil || levelProps["c"] == nil || levelProps["off"] == nil {
 		t.Fatalf("wrong nested schema: %v", levelProps)
 	}
 	onMain(func() {
@@ -234,7 +234,7 @@ func TestAPIDrawingStyleSchemaAndRoundtrip(t *testing.T) {
 	if d.Style["width"] != 3.0 || d.Style["bold"] != true || d.Style["extR"] != true || d.Style["opacity"] != 0.4 {
 		t.Fatalf("defaults were lost: %v", d.Style)
 	}
-	style := `,"style":{"width":0,"bold":false,"extR":false,"opacity":0,"color":"","text":"","size":0,"account":0,"risk":0,"riskAmt":false,"points":true,"style":2,"back":2,"fill":"#11223344","mid":1,"labels":2,"stats":1,"startHead":1,"endHead":2,"color2":"#445566","border":true,"textColor":"#778899","italic":true,"textH":3,"textV":2,"levels":[{"v":-0.5,"c":"#123456","off":false}],"oneColor":true,"reverse":true,"levelText":2,"labelSide":1,"priceLevels":2,"timeLevels":1,"diagonals":2,"trend":1,"bandMult":0,"hideOn":["1m"],"locked":true,"hidden":true,"behind":true}`
+	style := `,"style":{"width":0,"bold":false,"extR":false,"opacity":0,"color":"","text":"","size":0,"account":0,"risk":0,"riskAmt":false,"points":true,"style":2,"back":2,"fill":"#11223344","mid":1,"labels":2,"stats":1,"startHead":1,"endHead":2,"color2":"#445566","border":true,"textColor":"#778899","italic":true,"textH":3,"textV":2,"levels":[{"v":-0.5,"note":"target","c":"#123456","off":false}],"oneColor":true,"reverse":true,"levelText":2,"labelSide":1,"priceLevels":2,"timeLevels":1,"diagonals":2,"trend":1,"bandMult":0,"hideOn":["1m"],"locked":true,"hidden":true,"behind":true}`
 	out := create(style)
 	for _, k := range []string{"width", "opacity", "size", "account", "risk", "bandMult"} {
 		if out.Drawing.Style[k] != 0.0 {
@@ -245,7 +245,7 @@ func TestAPIDrawingStyleSchemaAndRoundtrip(t *testing.T) {
 		t.Fatalf("explicit false/empty values lost: %v", out.Drawing.Style)
 	}
 	saved := loadSettings(a.file).Drawings[out.Symbol][1]
-	if saved.Width != 0 || saved.Bold || saved.ExtR || saved.Style != 2 || saved.Back != triOff || !saved.Locked || !saved.Hidden || !saved.Behind || !saved.Points || !saved.Border || !saved.Italic || len(saved.Levels) != 1 || saved.Levels[0].V != -0.5 || saved.Levels[0].Off || saved.Levels[0].C != hx("#123456") {
+	if saved.Width != 0 || saved.Bold || saved.ExtR || saved.Style != 2 || saved.Back != triOff || !saved.Locked || !saved.Hidden || !saved.Behind || !saved.Points || !saved.Border || !saved.Italic || len(saved.Levels) != 1 || saved.Levels[0].Note != "target" || saved.Levels[0].V != -0.5 || saved.Levels[0].Off || saved.Levels[0].C != hx("#123456") {
 		t.Fatalf("style did not persist: %+v", saved)
 	}
 	var list apiDrawingList

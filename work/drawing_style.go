@@ -80,21 +80,22 @@ var (
 // fibLevel is a level of a Fibonacci retracement: how far back from the
 // second point to the first it is, its color, and whether it shows.
 type fibLevel struct {
-	V   float64
-	C   hexColor `json:",omitzero"`
-	Off bool     `json:",omitzero"`
+	Note string `json:",omitempty"`
+	V    float64
+	C    hexColor `json:",omitzero"`
+	Off  bool     `json:",omitzero"`
 }
 
 // defaultFibLevels are TradingView's: the retracements and the extensions
 // past them, in order, those it leaves off too.
 func defaultFibLevels() []fibLevel {
 	return []fibLevel{
-		{0, hx("#787b86"), false}, {0.236, hx("#f23645"), false}, {0.382, hx("#ff9800"), false},
-		{0.5, hx("#4caf50"), false}, {0.618, hx("#089981"), false}, {0.786, hx("#00bcd4"), false},
-		{1, hx("#787b86"), false}, {1.272, hx("#ff9800"), true}, {1.414, hx("#4caf50"), true},
-		{1.618, hx("#2962ff"), false}, {2, hx("#089981"), true}, {2.414, hx("#00bcd4"), true},
-		{2.618, hx("#f23645"), false}, {3, hx("#2962ff"), true}, {3.618, hx("#9c27b0"), false},
-		{4.236, hx("#e91e63"), false}, {-0.272, hx("#9c27b0"), true}, {-0.618, hx("#e91e63"), true},
+		{V: 0, C: hx("#787b86"), Off: false}, {V: 0.236, C: hx("#f23645"), Off: false}, {V: 0.382, C: hx("#ff9800"), Off: false},
+		{V: 0.5, C: hx("#4caf50"), Off: false}, {V: 0.618, C: hx("#089981"), Off: false}, {V: 0.786, C: hx("#00bcd4"), Off: false},
+		{V: 1, C: hx("#787b86"), Off: false}, {V: 1.272, C: hx("#ff9800"), Off: true}, {V: 1.414, C: hx("#4caf50"), Off: true},
+		{V: 1.618, C: hx("#2962ff"), Off: false}, {V: 2, C: hx("#089981"), Off: true}, {V: 2.414, C: hx("#00bcd4"), Off: true},
+		{V: 2.618, C: hx("#f23645"), Off: false}, {V: 3, C: hx("#2962ff"), Off: true}, {V: 3.618, C: hx("#9c27b0"), Off: false},
+		{V: 4.236, C: hx("#e91e63"), Off: false}, {V: -0.272, C: hx("#9c27b0"), Off: true}, {V: -0.618, C: hx("#e91e63"), Off: true},
 	}
 }
 
@@ -110,10 +111,10 @@ func fibTimeLevels() []fibLevel {
 // fibTimeExtLevels are a trend-based time's, as TradingView's.
 func fibTimeExtLevels() []fibLevel {
 	return []fibLevel{
-		{0, hx("#787b86"), false}, {0.382, hx("#f23645"), false}, {0.5, hx("#ff9800"), true},
-		{0.618, hx("#4caf50"), false}, {1, hx("#089981"), false}, {1.382, hx("#00bcd4"), false},
-		{1.618, hx("#787b86"), false}, {2, hx("#2962ff"), false}, {2.382, hx("#9c27b0"), false},
-		{2.618, hx("#e91e63"), false}, {3, hx("#f23645"), false},
+		{V: 0, C: hx("#787b86"), Off: false}, {V: 0.382, C: hx("#f23645"), Off: false}, {V: 0.5, C: hx("#ff9800"), Off: true},
+		{V: 0.618, C: hx("#4caf50"), Off: false}, {V: 1, C: hx("#089981"), Off: false}, {V: 1.382, C: hx("#00bcd4"), Off: false},
+		{V: 1.618, C: hx("#787b86"), Off: false}, {V: 2, C: hx("#2962ff"), Off: false}, {V: 2.382, C: hx("#9c27b0"), Off: false},
+		{V: 2.618, C: hx("#e91e63"), Off: false}, {V: 3, C: hx("#f23645"), Off: false},
 	}
 }
 
@@ -295,8 +296,8 @@ func (a *application) newDrawing(kind string, id int64, n int) drawing {
 		d = builtinDrawing(kind)
 	}
 	d.ID, d.Kind, d.Pts = id, kind, make([]point, n)
-	if kind == "text" && d.Text == "" {
-		d.Text = lang.T("文字")
+	if kind == "text" || kind == "callout" {
+		d.Text = ""
 	}
 	return d
 }
@@ -317,8 +318,6 @@ func builtinDrawing(kind string) drawing {
 		d.Width, d.Levels = 1, gannLevels()
 	case "avwap":
 		d.Color, d.BandMult, d.Back, d.Opacity = hx("#2962ff"), 1, triOn, 0.1
-	case "text":
-		d.Text = lang.T("文字")
 	case "long", "short":
 		d.Width = 1
 	case "vprange":
@@ -532,6 +531,12 @@ func fibText(d *drawing, l fibLevel, pr float64, dec int) string {
 		}
 		s += "(" + formatPrice(pr, dec) + ")"
 	}
+	if l.Note != "" {
+		if s != "" {
+			s += "  "
+		}
+		s += l.Note
+	}
 	return s
 }
 
@@ -547,4 +552,29 @@ func trendStats(m mapper, p0, p1 point, dec int, angle float64) []string {
 		fmt.Sprintf("%s (%+.2f%%)", formatSigned(move, dec), pct),
 		lang.F("%d 根K线 · %s · %.1f°", bars, spanText(p1.T-p0.T), angle),
 	}
+}
+
+func reviewLine(kind string) bool {
+	return kind == "trend" || kind == "ray" || kind == "hline" || kind == "hray"
+}
+
+func (a *application) reviewStats(m mapper, d *drawing, angle float64) []string {
+	p, q := d.Pts[0], d.Pts[1]
+	dec := a.drawingDecimals(d, p.P)
+	if d.OmitStats == [5]bool{} {
+		return trendStats(m, p, q, dec, angle)
+	}
+	change := q.P - p.P
+	pct := 0.0
+	if p.P != 0 {
+		pct = 100 * change / math.Abs(p.P)
+	}
+	parts := []string{formatSigned(change, dec), fmt.Sprintf("%+.2f%%", pct), strconv.Itoa(int(math.Round(m.idx(q.T)-m.idx(p.T)))) + " " + lang.T("K线数"), spanText(q.T - p.T), fmt.Sprintf("%.1f°", angle)}
+	var lines []string
+	for i, s := range parts {
+		if !d.OmitStats[i] {
+			lines = append(lines, s)
+		}
+	}
+	return lines
 }

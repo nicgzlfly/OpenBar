@@ -38,15 +38,16 @@ var replaySpeeds = []float64{0.5, 1, 2, 5, 10}
 // replayState is a chart's replay. picking and active go together while a
 // new bar is picked during a replay, whose cut stays till one is.
 type replayState struct {
-	picking bool         // the next click on the chart picks the bar to cut at
-	pickAt  int64        // by finger, the time of the bar a tap has marked to cut at, 0 for none
-	active  bool         // the chart shows full up to cut
-	playing bool         // stepping on by itself, at speed
-	full    []market.Bar // every bar: the live ones go on here
-	cut     int          // the newest bar shown, in full
-	next    time.Time    // when playing steps next
-	menu    bool         // the menu of speeds is open
-	sim     paperAccount // paper trading in the replay, at the prices it shows
+	controlsHidden bool
+	picking        bool         // the next click on the chart picks the bar to cut at
+	pickAt         int64        // by finger, the time of the bar a tap has marked to cut at, 0 for none
+	active         bool         // the chart shows full up to cut
+	playing        bool         // stepping on by itself, at speed
+	full           []market.Bar // every bar: the live ones go on here
+	cut            int          // the newest bar shown, in full
+	next           time.Time    // when playing steps next
+	menu           bool         // the menu of speeds is open
+	sim            paperAccount // paper trading in the replay, at the prices it shows
 	// step is the bar size it steps by, "" for the chart's; sub are those
 	// bars from the cut's on, once they came, subCut the newest shown.
 	// stepping while they are asked for; stepGen tells the answer for the
@@ -1088,6 +1089,7 @@ func scissors(p *ui.Painter, x, y float32, c mygostyle.Color) {
 // replayTransport is what the replay's bar shows of the chart cl, for the
 // bar to be built again as it changes.
 type replayTransport struct {
+	hidden                                                     bool
 	active, playing, picking, marked, stepping, atStart, atEnd bool
 	step                                                       string
 	speed                                                      float64
@@ -1099,7 +1101,7 @@ func (a *application) replayTransport(cl *cell) replayTransport {
 	if r.lead != nil { // its bar's buttons are of the replay it follows
 		r = &r.lead.replay
 	}
-	return replayTransport{r.active, r.playing, r.picking, r.pickAt != 0, r.stepping || r.restoring(), r.active && r.atStart(), r.active && r.atEnd(), r.step, a.replayRate(), cl, cl.replay.lead}
+	return replayTransport{cl.replay.controlsHidden, r.active, r.playing, r.picking, r.pickAt != 0, r.stepping || r.restoring(), r.active && r.atStart(), r.active && r.atEnd(), r.step, a.replayRate(), cl, cl.replay.lead}
 }
 
 // phoneReplayBar docks the active chart's replay under a phone's charts:
@@ -1213,6 +1215,9 @@ func (a *application) replayBar(t *ui.Theme, k palette, width float32) {
 	a.floatingBar(t, k, "replay", &a.set.ReplayBarX, &a.set.ReplayBarY, lang.T("拖动回放控制栏"), func(grip func()) {
 		ui.Row().Key("replay-bar").Style(mygostyle.Height(40), mygostyle.Padding(0, 6), mygostyle.Gap(2), mygostyle.Align(mygostyle.Center), mygostyle.Radius(8), mygostyle.Background(k.field), mygostyle.BorderWidth(1), mygostyle.BorderColor(k.line), mygostyle.Shadow(mygostyle.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: mygostyle.RGBA(0, 0, 0, 0.25)})).Label(lang.T("回放控制")).Children(func() {
 			grip()
+			if !a.mobile {
+				a.replayIconButton(t, k, "review-time", "选择回放日期", "选择回放日期", calendarIcon, false, false).OnClick(func() { a.on(owner, a.openReplayDate) })
+			}
 			if r.picking {
 				ui.Icon(scissorIcon).Style(mygostyle.Width(16), mygostyle.Height(16), mygostyle.TextColor(k.accent), mygostyle.Margin(mygostyle.Pad(0, 4, 0, 6).Logical()))
 				said := "点击一根 K 线开始回放"
@@ -1263,6 +1268,10 @@ func (a *application) replayBar(t *ui.Theme, k palette, width float32) {
 			}
 			replayDivider(k, compact)
 			a.replayTradeControls(t, k, compact, tight)
+			if !a.mobile && width >= 1100 {
+
+				ui.Button(lang.T("隐藏控制栏")).Key("review-hide").Tooltip(lang.T("右键图表可恢复控制栏")).OnClick(func() { owner.replay.controlsHidden = true; a.publishUI() })
+			}
 			replayDivider(k, compact)
 			a.replayTextButton(t, k, "replay-exit", "退出回放", "退出回放，回到实时行情", clearIcon, compact, a.exitReplay)
 		})

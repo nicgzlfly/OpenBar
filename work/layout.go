@@ -159,22 +159,17 @@ func (a *application) findCross(c *cell, hx, hy float32, over bool) {
 	if !over {
 		return
 	}
-	r := c.bounds
 	bars, _ := a.displayBars()
 	if len(bars) == 0 || hx >= a.plotW || hy >= a.boxH-timeH {
 		return
 	}
 	price := math.NaN()
 	if hy < a.plotH {
-		// At the middle of the pixel the chart draws its crosshair's
-		// line at: the price it reads there, not the one under the
-		// pointer a half pixel either way, is what the other charts
-		// draw and read out.
-		py := hy
-		if a.dpi > 0 {
-			py = midPixel(r.Y+hy, a.dpi) - r.Y
+		price = a.roundPrice(c.symbol, a.shown.at(hy, a.axis))
+		if pt, ok := a.previewAnchor(a.mapper(), hx, hy); ok {
+			a.cross = crossPoint{from: c, t: pt.T, price: pt.P}
+			return
 		}
-		price = a.shown.at(py, a.axis)
 	}
 	_, t := a.hoverSlot(hx)
 	a.cross = crossPoint{from: c, t: t, price: price}

@@ -40,6 +40,7 @@ const (
 	cmdHLine
 	cmdVLine
 	cmdCross
+	cmdFib
 	cmdCount
 )
 
@@ -71,6 +72,7 @@ func init() {
 		cmdResetChart: {"reset-chart", "重置图表", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyR}, (*application).resetView},
 		cmdSaveLayout: {"save-layout", "保存当前布局", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyS}, (*application).saveLayoutKey},
 		// The lines' keys are TradingView's.
+		cmdFib:   {"draw-fib", "斐波那契回撤", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyF}, func(a *application) { a.takeTool("fib") }},
 		cmdTrend: {"draw-trend", "趋势线", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyT}, func(a *application) { a.takeTool("trend") }},
 		cmdHLine: {"draw-hline", "水平线", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyH}, func(a *application) { a.takeTool("hline") }},
 		cmdVLine: {"draw-vline", "垂直线", ui.KeyShortcut{Mods: ui.Alt, Key: ui.KeyV}, func(a *application) { a.takeTool("vline") }},
@@ -79,7 +81,7 @@ func init() {
 }
 
 // toolCmds are the commands taking up a drawing tool, by the tool's kind.
-var toolCmds = map[string]cmdID{"trend": cmdTrend, "hline": cmdHLine, "vline": cmdVLine, "cross": cmdCross}
+var toolCmds = map[string]cmdID{"fib": cmdFib, "trend": cmdTrend, "hline": cmdHLine, "vline": cmdVLine, "cross": cmdCross}
 
 // toolKey writes the key that takes up the drawing tool kind, "" for none.
 func (a *application) toolKey(kind string) string {

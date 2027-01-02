@@ -23,7 +23,7 @@ import (
 const timeLayout = "2006-01-02 15:04"
 
 var (
-	fibSizes          = []option{{"10", "10"}, {"11", "11"}, {"12", "12"}, {"14", "14"}, {"16", "16"}}
+	fibSizes          = []option{{"6", "6"}, {"8", "8"}, {"10", "10"}, {"11", "11"}, {"12", "12"}, {"14", "14"}, {"16", "16"}}
 	riskModes         = []option{{"pct", "账户的 %"}, {"amt", "金额"}}
 	positionTailModes = []option{{"", "盈亏金额"}, {"points", "点数"}}
 	vlineTextH        = []option{{"1", "底部"}, {"2", "中间"}, {"3", "顶部"}}
@@ -417,6 +417,15 @@ func (a *application) drawStylePage(t *ui.Theme, k palette, d *drawing) {
 	}
 	if d.Kind == "trend" || d.Kind == "ray" {
 		a.triCheck(key("统计"), "显示统计（涨跌、K线数、时长、角度）", &d.Stats, false)
+		ui.Row().Style(mygostyle.Wrap(true), mygostyle.Gap(10)).Children(func() {
+			for i, name := range []string{"价格变化", "百分比变化", "K线数", "持续时间", "角度"} {
+				show := ui.NewSignal(!d.OmitStats[i])
+				ui.Checkbox(show, lang.T(name)).Key(key(name)).Label(lang.T(name)).OnChange(func() { d.OmitStats[i] = !show.Peek(); a.previewDrawing() })
+			}
+		})
+		row("统计位置", func() {
+			a.intChoice("统计位置", []option{{"0", "终点"}, {"1", "起点"}, {"2", "中间"}}, &d.StatPlace, 0)
+		})
 	}
 	if hasLevels(d.Kind) {
 		a.fibSettings(t, k, d, key)
@@ -444,7 +453,7 @@ func (a *application) fibSettings(t *ui.Theme, k palette, d *drawing, key func(s
 	section(t, "档位")
 	id := d.ID
 	cols := 2
-	if a.phone {
+	if a.phone || d.Kind == "fib" || d.Kind == "fib_ext" {
 		cols = 1
 	}
 	half := (len(d.Levels) + cols - 1) / cols
@@ -468,6 +477,15 @@ func (a *application) fibSettings(t *ui.Theme, k palette, d *drawing, key func(s
 									dd.Levels[i].C = h
 								}
 							}).Label(lang.F("%s 颜色", name))
+						}
+						if d.Kind == "fib" || d.Kind == "fib_ext" {
+							note := ui.NewSignal(lv.Note)
+							ui.TextInput(note).Placeholder(lang.T("档位备注")).Key(key(lvKey+" note")).Label(name+" "+lang.T("档位备注")).Style(mygostyle.Width(132), mygostyle.MinWidth(56)).OnChange(func() {
+								if i < len(d.Levels) {
+									d.Levels[i].Note = note.Peek()
+									a.previewDrawing()
+								}
+							})
 						}
 						legendButton(t, k, key(lvKey+" 删除"), lang.F("%s 删除", name), clearIcon).OnClick(func() {
 							if dd := a.drawingByID(id); dd != nil && i < len(dd.Levels) {
@@ -542,6 +560,15 @@ func (a *application) drawTextPage(t *ui.Theme, k palette, d *drawing) {
 	})
 	switch d.Kind {
 	case "text":
+		wrap := ui.NewSignal(d.WrapWidth > 0)
+		ui.Checkbox(wrap, lang.T("自动换行")).Key(key("自动换行")).Label(lang.T("自动换行")).OnChange(func() {
+			if wrap.Peek() {
+				d.WrapWidth = 180
+			} else {
+				d.WrapWidth = 0
+			}
+			a.previewDrawing()
+		})
 		on := backOn(d)
 		ui.Row().Style(mygostyle.Width(mygostyle.Fill), mygostyle.MinHeight(40), mygostyle.Gap(12), mygostyle.Align(mygostyle.Center)).Children(func() {
 			onValue := ui.NewSignal(on)
@@ -644,7 +671,7 @@ func (a *application) priceInput(d *drawing, i int, name string) {
 			return
 		}
 		if v, err := strconv.ParseFloat(strings.TrimSpace(*text), 64); err == nil && !d.Locked && !math.IsInf(v, 0) {
-			d.Pts[i].P = v
+			d.Pts[i].P = reviewRound(v, a.drawingStep(d))
 		}
 		if isPosition(d.Kind) {
 			fixPosition(d)

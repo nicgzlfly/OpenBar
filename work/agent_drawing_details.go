@@ -276,6 +276,10 @@ func drawingStyleApplicable(kind, field string) bool {
 		return hasMid(kind)
 	case "labels":
 		return hasLabels(kind)
+	case "wrapWidth":
+		return kind == "text"
+	case "statPlace", "omitStats":
+		return kind == "trend" || kind == "ray"
 	case "stats":
 		return kind == "trend" || kind == "ray" || isRange(kind) || hasLevels(kind) && !isFibTime(kind) || isPosition(kind)
 	case "startHead", "endHead":
@@ -355,6 +359,9 @@ func describeDrawingStyleSchema(schema map[string]any) {
 		"opacity":     "Fibonacci or VWAP band opacity in [0,1]; 0 uses 0.1.",
 		"mid":         "Middle line: 0=tool default (channel on, rectangle off), 1=on, 2=off.",
 		"labels":      "Axis labels: 0=tool default (hline/hray/vline/cross/avwap on), 1=on, 2=off.",
+		"wrapWidth":   "Text box width in DIPs, 0 for automatic sizing.",
+		"statPlace":   "Trend statistics position: 0=end, 1=start, 2=middle.",
+		"omitStats":   "Five flags hiding price change, percent change, bar count, duration and angle respectively.",
 		"stats":       "Readouts: 0=tool default (trend/ray off, other supported tools on), 1=on, 2=off.",
 		"startHead":   "Path start arrowhead: 0=default off, 1=on, 2=off.",
 		"endHead":     "Path end arrowhead: 0=default on, 1=on, 2=off.",
@@ -397,6 +404,7 @@ func describeDrawingStyleSchema(schema map[string]any) {
 			field["items"].(map[string]any)["description"] = "An exact chart interval key, including custom intervals."
 		case "levels":
 			level := field["items"].(map[string]any)["properties"].(map[string]any)
+			level["note"].(map[string]any)["description"] = "Custom label for a retracement or extension level."
 			level["v"].(map[string]any)["description"] = "Level ratio, e.g. 0.618 means 61.8%; -100 through 100."
 			level["c"].(map[string]any)["description"] = "CSS hex level color; empty uses the drawing color."
 			level["off"].(map[string]any)["description"] = "true hides this level; false shows it."

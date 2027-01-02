@@ -51,6 +51,9 @@ type drawing struct {
 	Opacity   float64  `json:",omitzero"` // a retracement's bands'
 	Mid       tri      `json:",omitzero"` // a middle line
 	Labels    tri      `json:",omitzero"` // its prices and times on the axes
+	WrapWidth float64  `json:",omitzero"`
+	OmitStats [5]bool  `json:",omitzero"`
+	StatPlace int      `json:",omitzero"`
 	Stats     tri      `json:",omitzero"` // what it measures, read out
 	StartHead tri      `json:",omitzero"` // a path's start, plain by default
 	EndHead   tri      `json:",omitzero"` // a path's end, an arrow by default
@@ -220,6 +223,7 @@ func spanX(d *drawing, left, right, x0, x1 float32) (float32, float32) {
 // mapper turns anchors into places on a plot and back, as a frame lays the
 // chart out. x and y are relative to the top left of its pane's plot.
 type mapper struct {
+	tick  float64
 	v     view
 	w, h  float32
 	bars  []market.Bar
@@ -305,6 +309,14 @@ const (
 // snap is the anchor at x, y: on the nearest bar, and with the magnet on, on
 // the price of that bar it takes.
 func (m mapper) snap(x, y float32, mg magnet) point {
+	pt := m.snapRaw(x, y, mg)
+	if m.pane == 0 {
+		pt.P = reviewRound(pt.P, m.tick)
+	}
+	return pt
+}
+
+func (m mapper) snapRaw(x, y float32, mg magnet) point {
 	n := len(m.bars)
 	i := int(math.Round(float64(m.v.index(x, m.w, n))))
 	pt := point{T: m.timeAt(float64(i)), P: m.sc.at(y, m.ax)}
@@ -721,6 +733,11 @@ func (a *application) hitDrawing(m mapper, x, y float32) (*drawing, int) {
 		return nil, -1
 	}
 	if d := a.selected(); d != nil && a.inPane(d, m) {
+		if d.Kind == "text" {
+			if b, ok := a.textBox[d.ID]; ok && abs32(x-b.X-b.W) <= 7 && abs32(y-b.Y-b.H/2) <= 8 {
+				return d, -1
+			}
+		}
 		if g := a.gripAt(m, d, x, y); g >= 0 {
 			return d, g
 		}
@@ -789,6 +806,18 @@ func (a *application) drawDrawingInteraction(p *ui.Painter, plot ui.Rect, m mapp
 		hov, lit = a.hitDrawing(m, hx, hy)
 	}
 	sel := a.selected()
+	if sel != nil {
+		for _, id := range a.gesture.others {
+			if other := a.drawingByID(id); other != nil && a.inPane(other, m) && !a.drawingLocked(other) {
+				a.drawGrips(p, plot, m, k, other, grips(other), -1, false)
+			}
+		}
+		if sel.Kind == "text" && a.inPane(sel, m) && !a.drawingLocked(sel) && a.inlineID != sel.ID {
+			if b, ok := a.textBox[sel.ID]; ok {
+				p.Fill(ui.Rect{X: plot.X + b.X + b.W - 4, Y: plot.Y + b.Y + b.H/2 - 5, W: 8, H: 10}, k.accent, 2)
+			}
+		}
+	}
 	if sel != nil && sel != hov && !a.drawingLocked(sel) && a.inPane(sel, m) {
 		a.drawGrips(p, plot, m, k, sel, grips(sel), -1, false)
 	}
@@ -891,7 +920,11 @@ func (a *application) drawOne(p *ui.Painter, plot ui.Rect, m mapper, k palette, 
 	case "text":
 		sp := textSpan(d, d.Text, col)
 
-		tw, th := paintTextSize(p, 0, sp)
+		width := float32(d.WrapWidth)
+		tw, th := paintTextSize(p, width, sp)
+		if width > 0 {
+			tw = width
+		}
 		box := ui.Rect{X: x0 - 2, Y: y0 - th/2 - 2, W: tw + 4, H: th + 4}
 		if backOn(d) || d.Border {
 			box = ui.Rect{X: x0 - 6, Y: y0 - th/2 - 4, W: tw + 12, H: th + 8}
@@ -902,7 +935,7 @@ func (a *application) drawOne(p *ui.Painter, plot ui.Rect, m mapper, k palette, 
 		if d.Border {
 			p.Border(box, d.Color2.or(col), 1, 4)
 		}
-		p.RichText(x0, y0-th/2, 0, sp)
+		p.RichText(x0, y0-th/2, width, sp)
 		a.textBox[d.ID] = ui.Rect{X: box.X - plot.X, Y: box.Y - plot.Y, W: box.W, H: box.H}
 		return
 	case "arrow_up", "arrow_down":
@@ -944,7 +977,15 @@ func (a *application) drawOne(p *ui.Painter, plot ui.Rect, m mapper, k palette, 
 		lineText(p, d, x0, y0, x1, y1, textColor(d, col))
 		if statsOn(d) {
 			angle := -math.Atan2(float64(y1-y0), float64(x1-x0)) * 180 / math.Pi
-			a.statsBox(p, plot, k, trendStats(m, d.Pts[0], d.Pts[1], a.drawingDecimals(d, d.Pts[0].P), angle), x1, y1, col)
+			sx, sy := x1, y1
+			if d.StatPlace == 1 {
+				sx, sy = x0, y0
+			} else if d.StatPlace == 2 {
+				sx, sy = (x0+x1)/2, (y0+y1)/2
+			}
+			if lines := a.reviewStats(m, d, angle); len(lines) > 0 {
+				a.statsBox(p, plot, k, lines, sx, sy, col)
+			}
 		}
 	case "channel":
 		off := channelOffset(m, d)
@@ -1213,9 +1254,9 @@ func (a *application) drawFibChannel(p *ui.Painter, plot ui.Rect, m mapper, d *d
 // prices and its times alike.
 func gannLevels() []fibLevel {
 	return []fibLevel{
-		{0, hx("#787b86"), false}, {0.25, hx("#ff9800"), false}, {0.382, hx("#00bcd4"), false},
-		{0.5, hx("#4caf50"), false}, {0.618, hx("#089981"), false}, {0.75, hx("#2962ff"), false},
-		{1, hx("#787b86"), false},
+		{V: 0, C: hx("#787b86"), Off: false}, {V: 0.25, C: hx("#ff9800"), Off: false}, {V: 0.382, C: hx("#00bcd4"), Off: false},
+		{V: 0.5, C: hx("#4caf50"), Off: false}, {V: 0.618, C: hx("#089981"), Off: false}, {V: 0.75, C: hx("#2962ff"), Off: false},
+		{V: 1, C: hx("#787b86"), Off: false},
 	}
 }
 

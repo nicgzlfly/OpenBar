@@ -400,14 +400,28 @@ func (a *application) toolbar(t *ui.Theme, k palette) {
 			ui.DynamicOn(modelValue(a, func() string { return a.set.Chart.Watchlist }).Get, func(string) { a.watchButton(t, k) })
 			a.gearButton(t, k)
 			type streamStatus struct {
-				state  int
-				replay bool
-				err    string
-				sym    string
-				feed   market.FeedMeta
+				state                        int
+				replay                       bool
+				err                          string
+				sym                          string
+				feed                         market.FeedMeta
+				source, note, interval, zone string
+				last, minute                 int64
+				subscription                 *sharedFeed
+				preview                      bool
 			}
 			ui.DynamicOn(modelValue(a, func() streamStatus {
-				return streamStatus{a.stream, a.replay.active, a.err, a.symbol, a.feedMeta(a.symbol)}
+				v := streamStatus{state: a.stream, replay: a.replay.active, err: a.err, sym: a.symbol, feed: a.feedMeta(a.symbol)}
+				if a.share != nil && a.share.recovery != nil && !v.replay {
+					v.subscription, v.preview = a.share, a.share.preview
+					v.source, v.note = a.share.recovery.Status()
+					v.interval, v.zone = a.interval, a.set.Chart.Zone
+					v.minute = time.Now().Unix() / 60
+					if n := len(a.bars); n > 0 {
+						v.last = a.bars[n-1].T
+					}
+				}
+				return v
 			}).Get, func(streamStatus) {
 				a.status(t, k)
 			})
@@ -653,6 +667,47 @@ func (a *application) pairButtons(t *ui.Theme, k palette, cur bool, opts [2]pair
 
 func (a *application) status(t *ui.Theme, k palette) {
 	text, col := a.streamState(t, k)
+	tip := text + " · " + a.feedTip(a.symbol)
+	recoverable := a.share != nil && a.share.recovery != nil && !a.replay.active
+	if recoverable {
+		src, note := a.share.recovery.Status()
+		if src == "" {
+			src = "缓存"
+			if len(a.bars) == 0 {
+				src = "请求中"
+				if a.err != "" {
+					src = "无数据"
+				}
+			}
+		}
+		if a.share.preview {
+			src = "缓存"
+		}
+		if src == "Sina" {
+			src = "新浪"
+		}
+		mode := a.share.recovery.Mode
+		if src == "缓存" || src == "请求中" || src == "无数据" {
+			src = mode + " · " + src
+		}
+		if mode == "Sina" && a.intervalMs()%300000 != 0 {
+			src = "新浪 · 周期不支持"
+		}
+		stamp := ""
+		if n := len(a.bars); n > 0 {
+			last := a.bars[n-1].T
+			stamp = time.UnixMilli(last).In(a.set.Chart.loc()).Format("01-02 15:04")
+			if market.LateBar(last, a.intervalMs(), a.rth(), time.Now()) {
+				text = "数据滞后"
+				col = k.down
+			}
+		}
+		text = src + " · " + text + " " + stamp
+		tip = text + "（图表时区） · " + mode + " · 左键切换行情源或强制刷新"
+		if note != "" {
+			tip += "\n" + note
+		}
+	}
 	if a.replay.active { // the chart is not the market as it is: never to be taken for it
 		text, col = lang.T("回放中"), k.amber
 	}
@@ -665,7 +720,43 @@ func (a *application) status(t *ui.Theme, k palette) {
 	} else {
 		row.Style(mygostyle.Height(28), mygostyle.Padding(mygostyle.Pad(0, 14, 0, 8).Logical())).Label(text)
 	}
-	row.Tooltip(text + " · " + a.feedTip(a.symbol))
+	if a.replay.active {
+		tip = text + " · " + a.feedTip(a.symbol)
+	}
+	row.Tooltip(tip)
+	if recoverable {
+		row.Style(mygostyle.Cursor(mygostyle.CursorPointer))
+		menu := a.menu(func(m *ui.Menu) {
+			sym := a.symbol
+			m.Item("强制刷新").OnClick(func() {
+				if a.symbol != sym || a.replay.active {
+					return
+				}
+				a.sourceEpoch = time.Now().UnixNano()
+				a.open(sym, a.interval)
+			})
+			for _, opt := range []struct{ id, label string }{{"Q1", "Yahoo Query1"}, {"Q2", "Yahoo Query2"}, {"Sina", "新浪期货"}} {
+				label := opt.label
+				if opt.id == a.set.futuresSource(sym) {
+					label = "✓ " + label
+				}
+				m.Item(label).Disabled(opt.id == "Sina" && a.intervalMs()%300000 != 0).OnClick(func() {
+					if a.symbol != sym || a.replay.active || opt.id == a.set.futuresSource(sym) {
+						return
+					}
+					if sym == "CME:ES" {
+						a.set.ESSource = opt.id
+					} else {
+						a.set.NQSource = opt.id
+					}
+					a.save()
+					a.reopen(func(s string) bool { return s == sym })
+				})
+			}
+		})
+		row.Menu(menu)
+		row.ContextMenu(menu)
+	}
 	row.Children(func() {
 		ui.Box().Style(mygostyle.Width(7), mygostyle.Height(7), mygostyle.Radius(3.5), mygostyle.Background(col))
 		if !folded {
@@ -881,6 +972,8 @@ func (a *application) chart(t *ui.Theme, k palette) {
 				cursor = mygostyle.CursorResizeNS
 			case len(a.bars) == 0 || hx > a.plotW:
 				cursor = mygostyle.CursorDefault
+			case over && hy >= 0 && hy < a.plotH && hx >= 0 && hx < a.plotW && a.tool != "" && a.tool != "brush":
+				cursor = mygostyle.CursorNone
 			case a.drag == dragNone && over && a.tool == "" && a.creating == nil && tagPart != partNone:
 				cursor = mygostyle.CursorPointer
 				if tagPart == partSL || tagPart == partTP {
@@ -1046,7 +1139,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			}
 		})
 		if dot {
-			pointerDot(p, r.X+hx, r.Y+hy, k)
+			a.on(cl, func() { x, y := a.previewXY(hx, hy); pointerDot(p, r.X+x, r.Y+y, k) })
 		}
 	})
 	countdownAxis = ui.Box().Key("bar-countdown").Style(mygostyle.Position(mygostyle.Absolute), mygostyle.Top(0), mygostyle.Bottom(0), mygostyle.Right(0), mygostyle.Width(axisW)).IgnoreInput(true)
@@ -1112,13 +1205,18 @@ func (a *application) chart(t *ui.Theme, k palette) {
 				a.on(cl, func() { a.scaleButtons(k, nearAxis) })
 			})
 			type selection struct {
-				id                       int64
-				creating, hidden, locked bool
+				id                                int64
+				creating, hidden, locked, editing bool
+				font                              float64
 			}
 			sel := modelValue(a, func() selection {
 				var d *drawing
 				a.on(cl, func() { d = a.drawingByID(cl.sel) })
-				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked}
+				var font float64
+				if d != nil {
+					font = d.Size
+				}
+				return selection{cl.sel, cl.creating != nil, a.set.HideDrawings, d != nil && d.Locked, cl.inlineID != 0 && cl.inlineID == cl.sel, font}
 			})
 			ui.DynamicOn(sel.Get, func(selection) { a.on(cl, func() { a.drawingBar(t, k) }) })
 			if a.phone {
@@ -1129,7 +1227,7 @@ func (a *application) chart(t *ui.Theme, k palette) {
 			replay := modelValue(a, func() replayTransport { return a.replayTransport(cl) })
 			ui.Dynamic(func() {
 				r := replay.Get()
-				if (r.active || r.picking) && !a.phone { // a phone's is under the charts
+				if (r.picking || (r.active && !r.hidden)) && !a.phone { // a phone's is under the charts
 					w := box.Size().Get().Width - axisW
 					a.on(cl, func() { a.replayBar(t, k, w) })
 				}
@@ -1360,6 +1458,18 @@ func (a *application) chartMenu(m *ui.Menu, price float64, x, y float32) {
 	if !math.IsNaN(price) {
 		m.Item(lang.F("复制价格 %s", a.commaPrice(a.symbol, price))).ID("copy-price").OnClick(func() {
 			a.copyText(a.priceText(a.symbol, price))
+		})
+	}
+	owner := a.cell
+	if a.intervalMs() < 86400000 {
+		m.Item(lang.T("铺满美盘 09:30–16:00 ET")).ID("cash-fit").OnClick(func() { a.on(owner, func() { a.fitCashDay(x) }) })
+	}
+	m.Item(lang.T("自定义区间")).ID("review-dates").OnClick(func() { a.on(owner, func() { a.openReview(pickWindow) }) })
+	m.Item(lang.T("选择回放日期")).ID("review-play").OnClick(func() { a.on(owner, a.openReplayDate) })
+	if owner.replay.active {
+		m.Item(lang.T("显示回放控制栏")).ID("review-controls").Checked(!owner.replay.controlsHidden).OnClick(func() {
+			owner.replay.controlsHidden = !owner.replay.controlsHidden
+			a.publishUI()
 		})
 	}
 	resetKey := a.keyOf(cmdResetChart)

@@ -20,6 +20,7 @@ import (
 // it is; between frames that is the active one, which the toolbar, the
 // watchlist and the keys act on.
 type cell struct {
+	sourceEpoch                  int64
 	chartEl                      ui.Element
 	hoveredBar                   *ui.Signal[int]
 	dataRevision, legendRevision *ui.Signal[uint64]
@@ -79,6 +80,8 @@ type cell struct {
 	dragged        bool
 	orig           []point
 	editText       bool
+	gesture        reviewGesture
+	inlineID       int64
 	textPick       choice[string]
 	textBox        map[int64]ui.Rect // texts as the last frame drew them
 	barFor         int64             // the drawing the bar showed last frame
@@ -106,10 +109,13 @@ type cell struct {
 
 	// What waits for the bars: a range of the bottom bar's to fit, by
 	// key, and a time to go to (Unix ms, 0 for none).
-	pendingFit string
-	gotoAt     int64
-	ivFit      int     // the gen whose session 分时 fitted the view to
-	ivRef      float64 // the close 分时's prices are spread around, 0 for none
+	pendingFit  string
+	reviewUntil int64
+	reviewMode  int
+	reviewEnd   string
+	gotoAt      int64
+	ivFit       int     // the gen whose session 分时 fitted the view to
+	ivRef       float64 // the close 分时's prices are spread around, 0 for none
 
 	// The indicators, each chart its own, and their values and panes.
 	indicators   []indicator
@@ -315,6 +321,7 @@ func (p *feedPage) update(revision uint64, got []market.Bar, refetch bool) {
 
 // A sharedFeed loads and follows one market and interval for every subscriber.
 type sharedFeed struct {
+	recovery   *market.Recovery
 	revision   uint64
 	cacheGroup uint64
 	preview    bool
@@ -328,6 +335,12 @@ type sharedFeed struct {
 // source's.
 func (a *application) feedKey(sym, iv string) string {
 	key := sym + " " + iv
+	if market.Recoverable(sym, iv) {
+		key += " " + a.set.futuresSource(sym)
+	}
+	if a.cell != nil && market.Recoverable(sym, iv) && a.sourceEpoch != 0 {
+		key += " " + time.Unix(0, a.sourceEpoch).Format(time.RFC3339Nano)
+	}
 	if strings.HasPrefix(sym, "CME:") && a.set.FuturesRTH {
 		key += " rth"
 	}

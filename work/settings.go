@@ -16,6 +16,17 @@ import (
 
 // settings are kept between runs in %APPDATA%\OpenBar\settings.json, and on
 // macOS in ~/Library/Application Support/OpenBar/settings.json.
+func (s settings) futuresSource(sym string) string {
+	mode := s.ESSource
+	if sym == "CME:NQ" {
+		mode = s.NQSource
+	}
+	if mode == "Q2" || mode == "Sina" {
+		return mode
+	}
+	return "Q1"
+}
+
 type settings struct {
 	// Layout is which of TradingView's layouts shows the charts, "" for one
 	// chart. Charts are the layout's charts, in TradingView's order, those a
@@ -48,7 +59,9 @@ type settings struct {
 	KlineCacheMB   int  // per data.json, in MiB
 	// FuturesRTH shows futures' intraday bars in the regular trading hours
 	// only (RTH), not the whole electronic session (ETH).
-	FuturesRTH bool `json:",omitempty"`
+	ESSource   string `json:",omitempty"`
+	NQSource   string `json:",omitempty"`
+	FuturesRTH bool   `json:",omitempty"`
 	// StocksETH shows US stocks' intraday bars with the pre-market and the
 	// after-hours (ETH), not the regular hours only (RTH).
 	StocksETH bool `json:",omitempty"`

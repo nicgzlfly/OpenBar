@@ -77,7 +77,7 @@ const (
 )
 
 // drawTextSizes are the sizes a text can take.
-var drawTextSizes = []option{{"12", "12"}, {"14", "14"}, {"16", "16"}, {"20", "20"}, {"24", "24"}, {"32", "32"}}
+var drawTextSizes = []option{{"6", "6"}, {"8", "8"}, {"10", "10"}, {"12", "12"}, {"14", "14"}, {"16", "16"}, {"20", "20"}, {"24", "24"}, {"32", "32"}}
 
 type scheduleKey struct {
 	sym, iv         string
@@ -105,7 +105,7 @@ func (a *application) mapper() mapper {
 	bars, _ := a.displayBars()
 	v := a.view
 	a.clampView(&v, a.plotW, len(bars))
-	return mapper{v: v, w: a.plotW, h: a.plotH, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: a.shown, ax: a.axis}
+	return mapper{tick: a.tick(a.symbol), v: v, w: a.plotW, h: a.plotH, bars: bars, iv: a.intervalMs(), sched: a.schedule(), sc: a.shown, ax: a.axis}
 }
 
 // mapReady reports whether a frame has laid the chart out to draw on.
@@ -134,6 +134,7 @@ func (a *application) newID() int64 {
 // pickTool takes up a tool, or puts it down when it is the one in hand.
 func (a *application) pickTool(kind string) {
 	defer a.publishUI()
+	a.resetGesture()
 	a.creating, a.sel, a.indSel = nil, 0, 0
 	if a.tool == kind {
 		kind = ""
@@ -200,6 +201,8 @@ func (a *application) step(from, to *[][]drawing) {
 		return
 	}
 	*to = append(*to, cloneDrawings(a.set.Drawings[a.symbol]))
+	a.resetGesture()
+	a.inlineID = 0
 	a.setDrawings((*from)[n-1])
 	*from = (*from)[:n-1]
 	a.lastEdit, a.creating = "", nil
@@ -215,6 +218,7 @@ func (a *application) step(from, to *[][]drawing) {
 // add keeps a new drawing and selects it.
 func (a *application) add(d drawing) {
 	a.remember("")
+	a.resetGesture()
 	a.setDrawings(append(a.set.Drawings[a.symbol], d))
 	a.sel = d.ID
 	a.save()
@@ -224,12 +228,20 @@ func (a *application) add(d drawing) {
 // cursor, or keeps the tool in hand: with 保持绘图模式 on, and the brush
 // always, as writing or sketching takes many strokes.
 func (a *application) finish(d drawing) {
+	if tick := a.drawingStep(&d); tick > 0 {
+		for i := range d.Pts {
+			d.Pts[i].P = reviewRound(d.Pts[i].P, tick)
+		}
+	}
 	a.add(d)
 	a.creating, a.drag, a.justDrawn = nil, dragNone, d.ID
 	if !a.set.StayDrawing && d.Kind != "brush" {
 		a.tool = ""
 	}
 	a.editText = textFirst(d.Kind)
+	if a.editText && !a.mobile {
+		a.inlineID = d.ID
+	}
 }
 
 // toggleLock locks the drawing id, or unlocks it.
@@ -246,7 +258,10 @@ func (a *application) deleteSelected() {
 		return
 	}
 	a.remember("")
-	a.setDrawings(slices.DeleteFunc(a.set.Drawings[a.symbol], func(d drawing) bool { return d.ID == a.sel }))
+	a.setDrawings(slices.DeleteFunc(a.set.Drawings[a.symbol], func(d drawing) bool {
+		return d.ID == a.sel || (slices.Contains(a.gesture.others, d.ID) && !a.drawingLocked(&d))
+	}))
+	a.resetGesture()
 	a.sel = 0
 	a.save()
 }
@@ -308,6 +323,7 @@ func (a *application) duplicate(src drawing) (drawing, bool) {
 	d := cloneDrawing(src)
 	d.ID, d.Locked = a.newID(), false
 	d.Pts = m.move(src.Pts, 3, 16)
+	a.alignTranslation(&d, src.Pts)
 	if d.Kind == "avwap" {
 		clampAVWAPAnchor(&d, m.bars)
 	}
@@ -360,7 +376,7 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 	// held, on a line from the point before across, down or at 45°.
 	aim := func() point {
 		if d := a.creating; d != nil && shift && (d.Kind == "path" || a.stage == 1 && angled(d.Kind)) {
-			return m.angleSnap(d.Pts[a.stage-1], ev.X, ev.Y)
+			return a.alignPoint(m.angleSnap(d.Pts[a.stage-1], ev.X, ev.Y), m.pane)
 		}
 		return snap()
 	}
@@ -413,6 +429,8 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			a.drag, a.pressX, a.pressY, a.dragged = dragCreate, ev.X, ev.Y, false
 			return true
 		}
+		a.finishBlankNote()
+		a.inlineID = 0
 		d, h := a.hitDrawing(m, ev.X, ev.Y)
 		justDrawn := d != nil && d.ID == a.justDrawn
 		a.justDrawn = 0
@@ -425,13 +443,26 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			return false
 		}
 		if d == nil {
+			a.resetGesture()
 			a.sel = 0
 			return false
 		}
+		if d.Kind == "text" || d.Kind == "arrow_up" || d.Kind == "arrow_down" || d.Kind == "price_label" {
+			h = -1
+		}
+		a.beginGesture(d, ev)
+		if a.drawingLocked(d) {
+			a.resetGesture()
+		}
 		a.sel, a.indSel = d.ID, 0
+		if textFirst(d.Kind) && !a.drawingLocked(d) && ev.Clicks >= 2 && !a.mobile {
+			a.inlineID = d.ID
+			a.editText = true
+			return true
+		}
 		// Its settings, as TradingView opens them; not for the press that
 		// comes on the click that just drew it, to drag it.
-		if ev.Clicks >= 2 && !justDrawn {
+		if ev.Clicks >= 2 && !justDrawn && !textFirst(d.Kind) {
 			a.openDrawing(d.ID)
 			return true
 		}
@@ -464,6 +495,20 @@ func (a *application) drawInput(ev ui.PointerEvent, inPlot bool) bool {
 			if ev.Button != 0 { // let go somewhere we did not hear of
 				a.endDrag()
 				return true
+			}
+			g := &a.gesture
+			if !g.moved && math.Hypot(float64(ev.X-a.pressX), float64(ev.Y-a.pressY)) >= 3 {
+				g.moved = true
+			}
+			if (g.ctrl || g.resize) && !g.moved {
+				return true
+			}
+			if g.ctrl && (a.handle < 0 || a.selected() != nil && a.selected().Kind == "brush") {
+				if !g.cloned {
+					a.cloneGroup()
+					a.publishUI()
+				}
+				mg = a.magnet(false)
 			}
 			a.dragTo(m, ev.X, ev.Y, mg, shift)
 		default:
@@ -556,12 +601,16 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 		a.drag = dragNone
 		return
 	}
+	if a.gesture.resize {
+		a.resizeText(d, x)
+		return
+	}
 	if a.handle >= 0 && d.Kind != "brush" { // a stroke's ends move it whole
 		pt := m.snap(x, y, mg)
 		if shift && a.handle < 2 && angled(d.Kind) {
 			pt = m.angleSnap(d.Pts[1-a.handle], x, y)
 		}
-		grips(d)[a.handle].set(d, pt)
+		grips(d)[a.handle].set(d, a.alignPoint(pt, m.pane))
 		if d.Kind == "avwap" {
 			clampAVWAPAnchor(d, m.bars)
 		}
@@ -571,23 +620,28 @@ func (a *application) dragTo(m mapper, x, y float32, mg magnet, shift bool) {
 		}
 		return
 	}
-	bars := int(math.Round(float64((x - a.pressX) / m.v.spacing)))
-	copy(d.Pts, m.move(a.orig, bars, y-a.pressY))
-	if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" { // held anywhere along it, its price is what moves
-		d.Pts[0].P = m.snap(x, m.y(d.Pts[0].P), mg).P
-	}
-	if d.Kind == "avwap" {
-		clampAVWAPAnchor(d, m.bars)
-	}
+	a.moveGroup(m, d, x, y, mg, shift)
 }
 
 // endDrag ends a drag of a drawing: one step to undo, when it moved.
 func (a *application) endDrag() {
 	a.drag = dragNone
-	if d := a.selected(); d != nil && !slices.Equal(d.Pts, a.orig) {
+	g := &a.gesture
+	if g.ctrl && !g.moved && g.wasSelected {
+		if len(g.others) > 0 {
+			a.sel = g.others[len(g.others)-1]
+			g.others = g.others[:len(g.others)-1]
+		} else {
+			a.sel = 0
+		}
+	}
+	if d := a.selected(); d != nil && (g.cloned || g.resize && g.moved || !(g.ctrl && !g.moved) && !slices.Equal(d.Pts, a.orig)) {
 		a.pushUndo(a.dragBefore)
 		a.lastEdit = ""
 	}
+	g.originals = nil
+	g.previewSet = false
+	g.ctrl, g.cloned, g.resize, g.moved = false, false, false, false
 	a.dragBefore = nil
 	a.save()
 }
@@ -943,6 +997,13 @@ func (a *application) drawingBar(t *ui.Theme, k palette) {
 	})
 	// Undo and dialog cancellation can replace the drawing under the same ID.
 	// Bind controls to the drawing currently owned by this cell.
+	if !a.mobile && a.inlineID == d.ID && (textFirst(d.Kind) || reviewLine(d.Kind)) && !a.drawingLocked(d) {
+		ui.DynamicOn(selection.Get, func(cur *drawing) {
+			if cur != nil && (textFirst(cur.Kind) || reviewLine(cur.Kind)) {
+				a.on(cl, func() { a.inlineNote(cur, k) })
+			}
+		})
+	}
 	ui.Box().Key("drawing-bar-area").Style(s.Position(s.Absolute), s.Top(58), s.Left(0), s.Right(0), s.Bottom(0)).PassThrough(true).Children(func() {
 		a.floatingBar(t, k, "drawing", &a.set.DrawBarX, &a.set.DrawBarY, lang.T("按住拖动工具栏"), func(grip func()) {
 			ui.DynamicOn(selection.Get, func(current *drawing) {
@@ -970,12 +1031,14 @@ func (a *application) drawingBarItems(t *ui.Theme, k palette, d *drawing, tool d
 		}
 		switch d.Kind {
 		case "text", "callout", "arrow_up", "arrow_down":
-			pValue := ui.NewSignal(d.Text)
-			in := ui.TextInput(pValue).OnChange(func() { a.remember("text:" + id); d.Text = pValue.Peek(); a.save() }).Placeholder(lang.T("文字"))
-			in.Key("drawing-text").Style(s.Width(150), s.FontSize(13)).Label(lang.T("文字内容"))
-			if a.editText {
-				in.Focus()
-				a.editText = false
+			if !textFirst(d.Kind) || a.mobile {
+				pValue := ui.NewSignal(d.Text)
+				in := ui.TextInput(pValue).OnChange(func() { a.remember("text:" + id); d.Text = pValue.Peek(); a.save() }).Placeholder(lang.T("文字"))
+				in.Key("drawing-text").Style(s.Width(150), s.FontSize(13)).Label(lang.T("文字内容"))
+				if a.editText {
+					in.Focus()
+					a.editText = false
+				}
 			}
 			sizes, size, tip := drawTextSizes, int(textSize(d)), "文字大小"
 			if _, arrow := arrowKind(d.Kind); arrow {
@@ -1044,11 +1107,14 @@ func (a *application) drawingBarItems(t *ui.Theme, k palette, d *drawing, tool d
 		}
 		if d.Kind == "hline" || d.Kind == "hray" || d.Kind == "cross" {
 			step := math.Pow(10, -float64(a.drawingDecimals(d, d.Pts[0].P)))
+			if tick := a.drawingStep(d); tick > 0 {
+				step = tick
+			}
 			pValue := ui.NewSignal(d.Pts[0].P)
 			ui.NumberInput(pValue, -1e15, 1e15, step, preciseInput).OnChange(func() {
 				if !a.drawingLocked(d) {
 					a.remember("price:" + id)
-					d.Pts[0].P = pValue.Peek()
+					d.Pts[0].P = reviewRound(pValue.Peek(), a.drawingStep(d))
 					a.save()
 				}
 			}).Key("drawing-price").Style(s.Width(170)).ReadOnly(a.drawingLocked(d)).Label(lang.T("价格")).Tooltip(lang.T("价格"))
@@ -1072,6 +1138,9 @@ func (a *application) drawingBarItems(t *ui.Theme, k palette, d *drawing, tool d
 			a.setDrawings(slices.Clone(a.set.Drawings[a.symbol]))
 			a.saveDrawingStyle(d)
 		})
+		if reviewLine(d.Kind) && !a.mobile {
+			ui.Button("+ T").Disabled(a.drawingLocked(d)).Key("line-note").Label(lang.T("线上文字")).Tooltip(lang.T("线上文字")).OnClick(func() { a.inlineID = d.ID; a.editText = true; a.publishUI() })
+		}
 		barButton(t, k, "drawing-settings", "画线设置", "设置（双击画线也能打开）", gearIcon, false).OnClick(func() {
 			id := d.ID
 			a.openDrawing(id)
@@ -1128,6 +1197,7 @@ func (a *application) putDown() {
 	if d := a.creating; d != nil && d.Kind == "path" { // kept as far as it was placed
 		a.endPath()
 	}
+	a.resetGesture()
 	a.creating, a.tool, a.sel, a.indSel = nil, "", 0, 0
 	if a.drag == dragCreate || a.drag == dragDrawing {
 		a.drag = dragNone
